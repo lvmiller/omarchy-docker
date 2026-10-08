@@ -1,0 +1,10 @@
+Direct guest remoting credential new 200
+Direct guest remoting credential old 401
+tree 2.3.2-1
+bash: line 1: /home/omarchy/Shared/host-roundtrip.txt: Read-only file system
+Read-only shared-folder write correctly rejected
+host-to-guest-omarchy-42
+guest-to-host-omarchy-43
+Same guest machine identity and guest-only file survived container down/recreate
+Original exported CA SHA256 remained 5d17d588f8908f118eff08d1c38a8e1b33acac48e40986de091f54f8b739d12d
+Gateway: new credentials200, old credentials401, old public Origin403. Guest-password secret mounted as an empty file.

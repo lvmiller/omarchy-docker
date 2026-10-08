@@ -1,0 +1,23 @@
+{
+  "scope": "Real guest backend protocols only; generated media fixtures, not physical browser devices",
+  "case": "webcam",
+  "evidence": {
+    "status": "failed",
+    "scope": "synthetic_backend_only",
+    "device": "/dev/video10",
+    "physical_camera_permissions_tracks_indicators": "unverified",
+    "protocol": {
+      "opcode": 6,
+      "codec": "H.264 Annex-B",
+      "codec_id": 1,
+      "flags": 1,
+      "stop_control": "cease uplink; no webcam stop wire command in Selkies 2.0.0"
+    },
+    "stages": {},
+    "kernel_device_identity": "BrowserWebcam",
+    "failure": {
+      "stage": "initial_changing_frames",
+      "message": "initial_changing_frames: unexpected or stale pattern in consumer"
+    }
+  }
+}

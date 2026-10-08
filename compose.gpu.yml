@@ -1,0 +1,8 @@
+# Linux x86-64 only; combine with compose.yml and compose.kvm.yml.
+services:
+  omarchy:
+    environment:
+      GPU: "Y"
+      RENDERNODE: ${RENDERNODE:-/dev/dri/renderD128}
+    devices:
+      - ${RENDERNODE:-/dev/dri/renderD128}:${RENDERNODE:-/dev/dri/renderD128}

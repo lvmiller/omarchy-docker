@@ -1,0 +1,125 @@
+{
+  "scope": "Real guest backend protocols only; generated media fixtures, not physical browser devices",
+  "case": "audio",
+  "evidence": {
+    "playback": {
+      "stimulus": "synthetic 733 Hz, mono s16le WAV played by guest paplay",
+      "wire": "[0x01,0x00]+Opus, RED disabled by negotiation",
+      "initial": {
+        "phase": "before microphone setup",
+        "default_sink": "auto_null",
+        "explicit_playback_device_override": false,
+        "channels": 2,
+        "packets_decoded": 368,
+        "signal": {
+          "samples": 176640,
+          "rate_hz": 48000,
+          "expected_hz": 733,
+          "windows": 14,
+          "tone_windows": 14,
+          "max_rms_s16": 7061.33,
+          "max_tone_rms_ratio": 1.0003
+        },
+        "stop_acknowledged": true,
+        "packets_after_stop": 0
+      },
+      "while_microphone_active": {
+        "phase": "while microphone active",
+        "default_sink": "auto_null",
+        "explicit_playback_device_override": false,
+        "channels": 2,
+        "packets_decoded": 364,
+        "signal": {
+          "samples": 174720,
+          "rate_hz": 48000,
+          "expected_hz": 733,
+          "windows": 14,
+          "tone_windows": 14,
+          "max_rms_s16": 7087.77,
+          "max_tone_rms_ratio": 1.0002
+        },
+        "stop_acknowledged": true,
+        "packets_after_stop": 0,
+        "concurrent_microphone_signal": {
+          "samples": 93600,
+          "rate_hz": 48000,
+          "expected_hz": 997,
+          "windows": 7,
+          "tone_windows": 7,
+          "max_rms_s16": 7079.99,
+          "max_tone_rms_ratio": 1.0002
+        }
+      },
+      "after_microphone_disconnect_reconnect": {
+        "phase": "after microphone disconnect and client reconnect",
+        "default_sink": "auto_null",
+        "explicit_playback_device_override": false,
+        "channels": 2,
+        "packets_decoded": 366,
+        "signal": {
+          "samples": 175680,
+          "rate_hz": 48000,
+          "expected_hz": 733,
+          "windows": 14,
+          "tone_windows": 14,
+          "max_rms_s16": 7070.93,
+          "max_tone_rms_ratio": 1.0002
+        },
+        "stop_acknowledged": true,
+        "packets_after_stop": 0
+      }
+    },
+    "microphone": {
+      "stimulus": "synthetic 997 Hz mono s16le at 24000 Hz, encoded to Opus at 32 kbps",
+      "wire": "[0x02]+Opus (not raw PCM)",
+      "consumer": "guest parec 48000 Hz mono s16le",
+      "source": "output.SelkiesVirtualMic",
+      "signal": {
+        "samples": 93600,
+        "rate_hz": 48000,
+        "expected_hz": 997,
+        "windows": 7,
+        "tone_windows": 7,
+        "max_rms_s16": 7079.46,
+        "max_tone_rms_ratio": 1.0003
+      },
+      "stopped_signal": {
+        "samples": 93600,
+        "rate_hz": 48000,
+        "expected_hz": 997,
+        "windows": 7,
+        "tone_windows": 0,
+        "max_rms_s16": 0.0,
+        "max_tone_rms_ratio": 0.0
+      },
+      "resumed_signal": {
+        "samples": 93600,
+        "rate_hz": 48000,
+        "expected_hz": 997,
+        "windows": 7,
+        "tone_windows": 7,
+        "max_rms_s16": 7080.72,
+        "max_tone_rms_ratio": 1.0001
+      },
+      "disconnected_signal": {
+        "samples": 96000,
+        "rate_hz": 48000,
+        "expected_hz": 997,
+        "windows": 8,
+        "tone_windows": 0,
+        "max_rms_s16": 0.0,
+        "max_tone_rms_ratio": 0.0
+      },
+      "owned_playback_streams_removed": 1,
+      "virtual_source_created_by_connection": true,
+      "owned_source_module_removed": true,
+      "existing_source_preserved": false,
+      "stop_semantics": "cease uplink packets; idle playback retained until disconnect"
+    },
+    "limits": [
+      "Synthetic backend stimuli only; no physical microphone, speaker, or browser exercised.",
+      "Browser permissions, capture-track release, acoustic quality and browser playback remain unverified.",
+      "Selkies intentionally retains the idle input null sink after connection teardown."
+    ]
+  }
+}

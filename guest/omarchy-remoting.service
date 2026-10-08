@@ -1,0 +1,14 @@
+[Unit]
+Description=Browser access to the stock Omarchy graphical session
+PartOf=graphical-session.target
+After=graphical-session-pre.target pipewire.service pipewire-pulse.service wireplumber.service
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.config/omarchy-docker/remoting.env
+ExecStart=/usr/local/bin/omarchy-start-remoting
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target

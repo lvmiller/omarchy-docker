@@ -1,0 +1,13 @@
+Final-image disposable install: real QMP installer reboot, forced container SIGKILL, same-container restart.
+{"event": "installer RESET after disk writes", "durable_phase_before_interruption": "install", "disk_inode_before_interruption": 313871, "disk_bytes_before_interruption": 6510411776, "qmp_event": {"guest": true, "reason": "guest-reset"}}
+omarchy-interrupt-smoke-omarchy-1
+omarchy-interrupt-smoke-omarchy-1
+{"phase": "install", "message": "Installing official Omarchy; no console input is required."}
+{"phase": "install", "message": "Starting the managed guest; checking live services."}
+{"phase": "configure", "message": "Configuring the stock Omarchy session and browser media."}
+{"phase": "configure", "message": "Applying staged guest settings with a graceful ACPI stop/start."}
+{"phase": "configure", "message": "Configuring the stock Omarchy session and browser media."}
+{"phase": "ready", "message": "Stock Omarchy graphical session and authenticated desktop are live."}
+primary_disk_inode_after_restart=313871 primary_disk_bytes_after_restart=7139491840
+Post-recovery QMP query: installer and seed absent.
+Final explicit graceful docker stop completed in 2.68 seconds; guest storage preserved.

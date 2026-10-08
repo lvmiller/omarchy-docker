@@ -1,0 +1,16 @@
+--- a/run/server.sh
++++ b/run/server.sh
+@@ -104,7 +104,12 @@
+   # Set password
+-  if ! printf '%s\n' "$user:{PLAIN}$pass" > /etc/nginx/.htpasswd; then
++  local hash
++  if ! hash=$(printf '%s\n' "$pass" | openssl passwd -6 -stdin); then
++    error "Failed to hash web authentication password!"
++    return 1
++  fi
++  if ! printf '%s:%s\n' "$user" "$hash" > /etc/nginx/.htpasswd; then
+     error "Failed to create web authentication file!"
+     return 1
+   fi
+ 
+   if ! sed -i "s/auth_basic off/auth_basic \"NoVNC\"/g" /etc/nginx/sites-enabled/web.conf; then

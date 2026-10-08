@@ -1,0 +1,34 @@
+{
+    admin off
+    auto_https disable_redirects
+    skip_install_trust
+    default_sni @SNI@
+}
+
+https://@HOST@:8443 {
+    tls internal
+    @foreignOrigin expression `{http.request.header.Origin} != '' && {http.request.header.Origin} != '@ORIGIN@'`
+    @launch path / /status.js /status.json
+    route {
+        basic_auth argon2id {
+            @USER@ @HASH@
+        }
+        respond @foreignOrigin "Browser origin is not allowed" 403
+        header {
+            X-Content-Type-Options nosniff
+            Referrer-Policy same-origin
+            Content-Security-Policy "frame-ancestors 'self'"
+            Cache-Control no-store
+        }
+        handle /desktop/* {
+            reverse_proxy 127.0.0.1:8080
+        }
+        handle @launch {
+            root * /run/omarchy/web
+            file_server
+        }
+        handle {
+            reverse_proxy 127.0.0.1:8006
+        }
+    }
+}

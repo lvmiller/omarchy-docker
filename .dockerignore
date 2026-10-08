@@ -1,0 +1,17 @@
+*
+!Dockerfile
+!versions.json
+!src/
+!src/**
+!guest/
+!guest/**
+!templates/
+!templates/**
+!web/
+!web/**
+!patches/
+!patches/**
+!licenses/
+!licenses/**
+**/__pycache__/
+**/*.pyc

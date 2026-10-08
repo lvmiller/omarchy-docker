@@ -1,0 +1,19 @@
+{
+  "artifact": "omarchy-docker.oci.tar",
+  "sha256": "5d0953eac1c862abe01ee19d29a7fc9b15bedfa8cf19bc73333c652bfde02477",
+  "index": "sha256:8f4cb7f9134ff680f029f2c9d1569589b73dccb9fba9d30068923817de9ba38f",
+  "platforms": [
+    {
+      "os": "linux",
+      "architecture": "amd64",
+      "manifest": "sha256:037aace152c0edf1953b6291768d04f8d46c802472e7bbc8829d2719167bf3c8"
+    },
+    {
+      "os": "linux",
+      "architecture": "arm64",
+      "manifest": "sha256:a907e0723e3ad39dfd6b50084045f33ed50deac22b269fddcf7f2c83676a4de6"
+    }
+  ],
+  "runtime_qualification": "AMD64 Windows KVM exercised; ARM64 build only, not ARM64 or macOS runtime proof",
+  "source_note": "Historical image: predates guest/reconcile-camera.py and its src/provision.sh integration. Rebuild to test current source."
+}

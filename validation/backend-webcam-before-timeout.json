@@ -1,0 +1,161 @@
+{
+  "scope": "Real guest backend protocols only; generated media fixtures, not physical browser devices",
+  "case": "webcam",
+  "evidence": {
+    "status": "failed",
+    "failure": "Retained camera image remains visible after sender stop and disconnect; null-frame timeout is required.",
+    "scope": "synthetic_backend_only",
+    "device": "/dev/video10",
+    "physical_camera_permissions_tracks_indicators": "unverified",
+    "protocol": {
+      "opcode": 6,
+      "codec": "H.264 Annex-B",
+      "codec_id": 1,
+      "flags": 1,
+      "stop_control": "cease uplink; no webcam stop wire command in Selkies 2.0.0"
+    },
+    "stages": {
+      "initial_changing_frames": {
+        "frames": 31,
+        "recorder_exit": 0,
+        "reader_deadline_reached": false,
+        "reader_deadline_seconds": 8,
+        "pattern_counts": {
+          "1": 15,
+          "0": 16
+        },
+        "transitions": 4,
+        "dimensions": [
+          1280,
+          720
+        ],
+        "max_color_error": 2.0,
+        "first_quadrant_samples": [
+          [
+            20.0,
+            19.0,
+            233.0
+          ],
+          [
+            234.0,
+            218.0,
+            19.0
+          ],
+          [
+            233.0,
+            18.0,
+            18.0
+          ],
+          [
+            18.0,
+            219.0,
+            20.0
+          ]
+        ]
+      },
+      "explicit_sender_stop": {
+        "frames": 1,
+        "recorder_exit": -9,
+        "reader_deadline_reached": true,
+        "reader_deadline_seconds": 8,
+        "pattern_counts": {
+          "1": 1
+        },
+        "observed_idle_behavior": "frozen_last_frame",
+        "device_teardown_expected": false,
+        "socket_remained_open": true
+      },
+      "same_socket_restart": {
+        "frames": 31,
+        "recorder_exit": 0,
+        "reader_deadline_reached": false,
+        "reader_deadline_seconds": 8,
+        "pattern_counts": {
+          "1": 15,
+          "0": 16
+        },
+        "transitions": 4,
+        "dimensions": [
+          1280,
+          720
+        ],
+        "max_color_error": 2.0,
+        "first_quadrant_samples": [
+          [
+            20.0,
+            19.0,
+            233.0
+          ],
+          [
+            234.0,
+            218.0,
+            19.0
+          ],
+          [
+            233.0,
+            18.0,
+            18.0
+          ],
+          [
+            18.0,
+            219.0,
+            20.0
+          ]
+        ]
+      },
+      "disconnect": {
+        "frames": 1,
+        "recorder_exit": -9,
+        "reader_deadline_reached": true,
+        "reader_deadline_seconds": 8,
+        "pattern_counts": {
+          "1": 1
+        },
+        "observed_idle_behavior": "frozen_last_frame",
+        "device_teardown_expected": false,
+        "uplink_frames_sent": 106,
+        "server_camera_controls": {}
+      },
+      "reconnect_new_patterns": {
+        "frames": 31,
+        "recorder_exit": 0,
+        "reader_deadline_reached": false,
+        "reader_deadline_seconds": 8,
+        "pattern_counts": {
+          "3": 15,
+          "2": 16
+        },
+        "transitions": 4,
+        "dimensions": [
+          1280,
+          720
+        ],
+        "max_color_error": 2.0,
+        "first_quadrant_samples": [
+          [
+            234.0,
+            109.0,
+            20.0
+          ],
+          [
+            224.0,
+            224.0,
+            224.0
+          ],
+          [
+            220.0,
+            18.0,
+            218.0
+          ],
+          [
+            19.0,
+            219.0,
+            220.0
+          ]
+        ],
+        "previous_session_patterns_absent": true
+      }
+    },
+    "kernel_device_identity": "BrowserWebcam"
+  }
+}

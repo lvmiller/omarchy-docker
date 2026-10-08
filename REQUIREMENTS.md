@@ -1,0 +1,389 @@
+# Omarchy in Docker — requirements and operator guide
+
+## Purpose and current qualification
+
+This project runs one real, single-user **x86-64 Omarchy virtual machine** per container. It is not an X11 replacement, a containerized Omarchy rootfs, or a multi-user remote-desktop service. The guest retains the official installer, Btrfs layout, stock `omarchy.desktop`/Hyprland session, systemd, applications, and guest Docker. Browser access is supplied through an authenticated TLS gateway and the guest's Selkies remoting service.
+
+The requirements below are the product contract, including functionality that has not yet completed release qualification. Status terms used in this document are:
+
+- **Implemented / evidence recorded** — code exists and the specific observation listed in [Current evidence](#current-evidence) was made. It is not a claim that every acceptance scenario passed.
+- **Experimental** — supported as an explicit compatibility profile without primary-host performance promises.
+- **Unverified release gate** — required behavior that has not been exercised end-to-end on the named host/browser. It must not be represented as working until its acceptance outcome is observed.
+
+No performance, FPS, latency, browser-media, or compatibility claim is implied by a successful image build, an SSH response, a status page, or a non-browser client.
+
+Backend implementation and protocol verification do **not** require a trusted browser. At the user's request, these checks use an authenticated client that validates the service against an explicitly exported public CA, without changing host/browser trust. Browser rendering, physical devices, permissions, and capture indicators are separate end-to-end qualifications; they do not block completion of the backend checks.
+
+The recorded OCI image manifests are historical build evidence and predate the new webcam idle-timeout reconciliation in source. Rebuild from source to test that change. Webcam backend qualification is currently failing, not complete; see the acceptance table and its recorded failure.
+
+## Product requirements and boundaries
+
+### Required behavior
+
+- Automatically install the pinned official Omarchy ISO into an empty dedicated persistent volume; do not redistribute or substitute a preinstalled user disk and do not drive installer screens manually.
+- Run one complete x86-64 guest per container. The normal owner is one desktop user; use separate containers and storage volumes for separate owners/users.
+- Provide a usable CPU-rendered stock Hyprland desktop without Docker GPU passthrough on primary hosts. The optional GPU profile does not replace the desktop or its storage and still uses software remoting encoding.
+- Provide browser desktop/input, bidirectional text clipboard, playback audio, browser microphone, browser webcam, and host-folder sharing. These remain release requirements even where the current runtime evidence is incomplete.
+- Keep the guest disk unencrypted by deliberate product choice so that it can restart unattended. Host storage permissions and encryption protect it at rest.
+- Persist the guest disk, UEFI variables, installation identity, management SSH trust, and local TLS CA across container replacement.
+- Use the official Omarchy system-update path for explicit guest updates. Rebuilding or updating the container must never reinstall, reset, or roll back the guest.
+- Publish only the authenticated TLS entry point, not raw guest SSH, remoting, VNC, QMP, plain HTTP, or the host Docker socket. Physical host USB/Bluetooth passthrough is outside the requested scope; browser microphone/webcam forwarding remains required.
+
+### Fixed design constraints
+
+- The initial desktop is one 1280×720 virtual display. Client scaling is available; changing virtual resolution is an Omarchy monitor-setting operation, not a launch-page setting.
+- The guest uses a virtual DRM display and stock Hyprland. It is **not** replaced with X11, a nested compositor, or a headless-output-only configuration.
+- Guest networking is QEMU user networking (`10.203.0.2` guest, `10.203.0.1` gateway). Provisioning restricts TCP 22 and TCP 8080 to that fixed gateway and removes the installer's broad SSH rule; other stock application firewall rules remain intact. No Docker-bridge-derived address is persisted.
+- The project accepts only its documented settings; it does not offer arbitrary QEMU argument or command execution passthrough.
+- There is no host Docker socket in the guest. Ordinary guest Docker workloads are required, but nested KVM is not.
+
+## Host support labels
+
+| Host/profile | Label | Required conditions and scope |
+|---|---|---|
+| Windows 11 x86-64 + Docker Desktop/WSL2 | **Primary target; partial evidence recorded** | Docker must expose usable nested KVM. The KVM profile opens `/dev/kvm` and requires `KVM_GET_API_VERSION=12`; it fails rather than silently using TCG. The present Windows host has this KVM ioctl evidence. |
+| Linux x86-64 + Docker Engine/KVM | **Primary target; unverified on a supplied host** | Use the KVM profile. CPU-rendered desktop is required; optional GPU passthrough is only for this host class. |
+| Linux x86-64 GPU | **Optional, Linux-only profile; unverified** | Requires the selected readable/writable render node. It changes the guest graphics environment only; it does not change storage or the remoting encoder contract. |
+| macOS Intel or Apple Silicon | **Experimental; unverified** | Use the portable profile (`KVM=N`). The native container architecture runs an x86 guest under TCG; no primary-host performance promise applies. A browser on a Mac is not evidence of a Mac container runtime. |
+| Linux ARM64 | **Experimental; unverified** | Use the portable profile (`KVM=N`) and native host-architecture image/container with x86 guest TCG. There is no Linux ARM64 runtime proof. |
+
+There is currently no accessible Linux, macOS, or ARM runtime host evidence. A multi-platform artifact build is not runtime validation. Do not force an amd64 container on ARM, which would add an avoidable emulation layer.
+
+## Prerequisites
+
+1. Docker must be running. For primary profiles, the host must be x86-64 and expose a working `/dev/kvm` to Docker.
+2. Use a dedicated project directory and a dedicated named storage volume. Never attach a preexisting or unknown disk to this service.
+3. Choose one client-reachable LAN DNS name or IP address for `TLS_HOST`. It must be entered without a scheme, path, or port. Arrange DNS/IP reachability and the host/LAN firewall yourself; the container does not change host trust stores or firewall rules.
+4. Create a private `secrets/` directory containing distinct guest and web password files, and create `shared/` before launch. Required passwords are one nonempty UTF-8 line: one terminal LF/CRLF is removed; interior spaces and punctuation are preserved. Embedded line breaks, NULs, and invalid UTF-8 are rejected. After durable readiness, the guest password is no longer read; the shipped Compose secret mount still needs an existing file, which may then be empty.
+5. Protect the project directory, the named volume, secret files, backup archives, and exported CA material as sensitive data. The volume holds an unencrypted guest disk and private CA/management key material.
+
+The Compose definition creates neither `shared/` nor secret files. It intentionally rejects missing inputs before destructive disk work.
+
+### Safe local setup
+
+For a new deployment without an existing `.env`, copy the example configuration and edit the copy:
+
+```text
+copy .env.example .env                 # PowerShell
+# or
+cp .env.example .env                   # POSIX shell
+```
+
+Create `secrets/` and `shared/`, then use a private editor to create `secrets/guest_password` and `secrets/web_password`. Do not put passwords in `.env`, shell history, Compose command lines, source control, screenshots, or this document. On POSIX hosts, make `secrets/` owner-only (for example, `chmod 700 secrets`) before editing the files.
+
+Docker Desktop must be able to bind-mount the selected shared/secret paths. A mapped SMB drive was not mountable on the Windows validation host, although sending its Docker build context worked. Use Docker-accessible local paths or an explicit Compose mount/secret-path override; build success alone does not prove bind-mount access.
+
+Set `TLS_HOST` in `.env` to the selected LAN DNS name or IP. Keep `guest_password` and `web_password` distinct.
+
+### Windows `USERNAME` collision
+
+Windows commonly supplies an ambient `USERNAME` for the signed-in Windows account. That is not the Omarchy guest identity. This Compose project reads the guest `USERNAME` from the project `.env` through a raw `env_file`; set it explicitly in `.env` (default: `omarchy`) and do **not** rely on `$env:USERNAME` or a shell-exported value. Avoid running Compose with an explicit `-e USERNAME=...` override unless it is the same intentionally chosen, valid guest identity.
+
+On an initialized instance, `USERNAME`, `TZ`, and `KEYBOARD` are installation identity settings. Changing any of them is rejected rather than resetting or adopting a guest. The guest name must be a lowercase, non-root Linux username.
+
+## Configuration contract
+
+The committed [`.env.example`](.env.example) is the authoritative operator template.
+
+| Setting | Default | Contract |
+|---|---:|---|
+| `TLS_HOST` | none | **Required.** One client-reachable LAN DNS name or IP, without scheme/path/port. This is the TLS name and is used to build the exact permitted public browser origin. |
+| `HTTPS_PORT` | `8006` | Host-side HTTPS port, 1–65535. It maps to container port 8443 and is part of the public origin except when set to 443. |
+| `CPU_CORES` | `4` | Positive integer virtual CPU count. |
+| `RAM_SIZE` | `8G` | Supported upstream memory size syntax (for example `8G`; `MAX`/`HALF` are also accepted by the runtime). |
+| `DISK_SIZE` | `64G` | Virtual qcow2 capacity, not preallocated host consumption. It must leave room for the 2 GiB ESP and GPT reserves. Increasing capacity is permitted; shrinking an existing disk is rejected and filesystem growth remains an explicit guest operation. |
+| `USERNAME` | `omarchy` | First-install Linux account; immutable installation identity after initialization. See the Windows collision note above. |
+| `WEB_USERNAME` | `omarchy` | Separate gateway/remoting Basic-auth username, ASCII letters/digits plus `.`, `_`, `@`, or `-`. |
+| `TZ` | `UTC` | First-install IANA time zone; immutable installation identity after initialization. |
+| `KEYBOARD` | `us` | First-install keyboard-layout identifier; immutable installation identity after initialization. |
+| `RENDERNODE` | `/dev/dri/renderD128` | Optional Linux x86-64 GPU profile render node only. It must be a `/dev/dri/renderD…` node. |
+| `PASSWORD_FILE` | `/run/secrets/guest_password` | Compose supplies this from `secrets/guest_password`. Required until the guest reaches ready state. |
+| `WEB_PASSWORD_FILE` | `/run/secrets/web_password` | Compose supplies this from `secrets/web_password`. Required on every start. |
+
+`KVM` and `GPU` are intentionally selected by Compose override files, not edited as arbitrary runtime options. No shipped default password exists.
+
+## Build and launch profiles
+
+Build locally; this project does not configure a registry, cloud CI, or self-hosted CI destination.
+
+```text
+docker build -t omarchy-docker:local .
+```
+
+### Multi-architecture delivery
+
+The native `linux/amd64` and `linux/arm64` images are exported together in `omarchy-docker.oci.tar`. Their image/config architecture metadata and artifact checksum are recorded in [`validation/image-manifests.json`](validation/image-manifests.json). Both builds succeeded; this is not ARM64 or macOS VM-runtime qualification.
+
+An isolated Buildx builder was used so the operator's default builder was not changed:
+
+```text
+docker buildx create --name omarchy-export --driver docker-container --bootstrap
+docker buildx build --builder omarchy-export --platform linux/amd64,linux/arm64 -t omarchy-docker:local --output type=oci,dest=omarchy-docker.oci.tar .
+docker buildx rm omarchy-export
+```
+
+Choose another builder name if that name already belongs to an existing builder. On a current x86-64 Docker engine, load the exported native variant with `docker image load --platform linux/amd64 --input omarchy-docker.oci.tar`; use `linux/arm64` on ARM. No registry publishing is required. The archive is deliberately ignored by Git and remains a local delivery artifact.
+
+
+### Primary Windows/Linux x86-64 KVM profile
+
+From the repository root:
+
+```text
+docker compose -f compose.yml -f compose.kvm.yml config
+docker compose -f compose.yml -f compose.kvm.yml up -d
+```
+
+The KVM override maps only `/dev/kvm` and sets `KVM=Y`. Startup checks the actual KVM ioctl; a missing/unusable KVM device is an explicit failure, not permission to fall back to TCG.
+
+### Portable experimental profile
+
+For macOS and Linux ARM64, or an intentional x86-64 TCG experiment:
+
+```text
+docker compose -f compose.yml up -d
+```
+
+This leaves `KVM=N` and announces x86 guest CPU emulation. It is not a passing substitute for primary-host KVM qualification.
+
+### Optional Linux x86-64 GPU profile
+
+Use only on native Linux x86-64 with the desired render node available to Docker:
+
+```text
+docker compose -f compose.yml -f compose.kvm.yml -f compose.gpu.yml up -d
+```
+
+This maps only `RENDERNODE` and sets `GPU=Y`. It is unsupported on Windows/WSL and non-x86-64 hosts. The ordinary base and KVM profiles do not map `/dev/dri`.
+
+### What first launch does
+
+The image carries the pinned Selkies bootstrap package but not the full ISO. On a fresh, dedicated storage volume it downloads the pinned official ISO at runtime, verifies its SHA-256, creates the managed qcow2 disk and installation seed, and runs the official unattended install. It then removes the installer/seed media before guest provisioning and later boots only the managed disk.
+
+An absent checkpoint plus absent primary disk is the sole condition that authorizes a new managed disk. The following are safe failures, not reset requests: unknown/preexisting disks or ISO media, an initialized checkpoint with a missing disk, corrupt cached ISO, a changed installed identity, multiple managed disks, an inaccessible storage directory, invalid settings, missing secrets, or a second process claiming the same volume.
+
+The public landing page is available during installation. It exposes a sanitized phase and an authenticated recovery-console link; **Open desktop** stays disabled until the managed guest is ready. The status page is not proof that a graphical session is healthy.
+
+## HTTPS, LAN access, and browser trust
+
+Only one public container port is published: host `HTTPS_PORT` to container TLS port `8443`. Caddy provides `https://TLS_HOST:8443` internally with an internal persistent CA; the client-facing public origin uses `HTTPS_PORT` (or omits `:443`). Every public route is protected by HTTP Basic authentication: the landing page, status endpoint, recovery console and its assets/WebSockets, static assets, and `/desktop/` including desktop WebSockets.
+
+The gateway rejects `Origin: null` and any nonempty Origin that is not the exact configured public origin. Top-level navigation without an Origin remains available after authentication. Recovery console VNC is loopback-bound inside the container; raw remoting, SSH, VNC, QMP, and plain HTTP are not published.
+
+Version-pinned patches keep all four software/GPU VNC branches loopback-only and replace nginx's colon-delimited plaintext password with an OpenSSL SHA-512-crypt hash generated through stdin. This preserves passwords containing `:` without changing the upstream console authentication requirement. IPv6 hosts and numeric ports are canonicalized before exact-origin comparison. GPU branch execution and real IPv6 LAN clients remain unverified on this Windows host.
+
+After the gateway has started, export the public root certificate with Compose:
+
+```text
+docker compose cp omarchy:/storage/tls/caddy/pki/authorities/local/root.crt ./omarchy-root.crt
+```
+
+Import that exported **public root certificate** manually into each intended client trust store, then browse to `https://<TLS_HOST>:<HTTPS_PORT>/` and authenticate with `WEB_USERNAME` and `web_password`. Use the configured IP/DNS name exactly. Do not use certificate-warning bypasses, disable certificate validation, add browser exceptions, or import the CA automatically through the container. Until trust is explicitly installed, sensitive browser APIs may be unavailable; that is expected security behavior, not a condition to work around.
+
+This trust setup applies to browser access, not to backend implementation or protocol verification. The latter can validate TLS using an exported public CA supplied only to the test client. It must not disable certificate checks or claim to bypass browser-enforced secure-context or permission rules.
+
+The CA directory lives in `/storage/tls`, so it persists with the guest. Its private material is sensitive and unencrypted at rest. Exporting the public root certificate does not make a route unauthenticated and must not be implemented as a public download endpoint.
+
+The operator is responsible for exposing only the chosen LAN port through host/network firewalls and for limiting LAN reachability. The service does not open host firewall rules or supply DNS.
+
+## Guest desktop, media, and sharing contract
+
+After provisioning, the guest autologins its configured user into the stock `omarchy.desktop` session. The software profile uses the documented user UWSM extension (`LIBGL_ALWAYS_SOFTWARE=1`, `GALLIUM_DRIVER=llvmpipe`); it does not inject obsolete global `WLR_*` settings. The optional GPU profile omits those overrides. This ISO's Hyprland uses Lua configuration; the initial resolution extension is `~/.config/hypr/omarchy-docker-monitor.lua`, loaded by the stock user `monitors.lua`. Guest suspend/hibernate is disabled; screen locking remains enabled. A scoped logind power-key override lets QEMU's ACPI shutdown power the guest off instead of being ignored.
+
+Selkies is configured as a user service within the stock graphical session and connects to the actual UWSM Wayland socket. It uses CPU capture/encoding, authenticated `/desktop/` WebSockets, the resolved PipeWire default-sink monitor, native virtual microphone handling, and `/dev/video10` (`BrowserWebcam`) supplied by guest-only `v4l2loopback`. Microphone and webcam capture are off initially and begin only when the user enables them in the browser client. Command execution, browser file sharing, printing, dual display, and second-screen features are disabled.
+
+The pinned microphone uplink carries **Opus packets**, not raw PCM, despite older server-side comments describing PCM. The bundled native libraries are `pcmflux`/`pixelflux` 2.1.0 inside the Selkies 2.0.0 package. Microphone toggle-off stops the client sender; the idle playback stream remains until socket disconnect. Disconnect removes the connection-owned playback stream and virtual-source module, while the reusable input null sink remains. Playback was also verified concurrently with microphone input and after reconnect, using the actual default sink rather than a test-only routing override.
+
+The configured guest user is added to the `video` group for the virtual camera and to the guest `docker` group for ordinary guest Docker workloads. Docker-group membership is root-equivalent **inside the guest**; do not treat it as a reduced-privilege boundary. It neither exposes the host Docker socket nor grants the container access to it.
+
+The host folder is the existing `./shared` bind mount. The guest mounts the upstream 9p tag at `/mnt/host` with `nofail,x-systemd.automount` and exposes `~/Shared` as a link to it. The project will not `chown` or `chmod` the host tree to force a test to pass. The host controls ownership and read-only state; a read-only host mount must remain read-only in the guest. `shared/` is external user data and is not included in a storage-volume backup.
+
+## Persistence, restart, and recovery
+
+The named Compose volume `omarchy-storage` holds at least the managed qcow2 disk, UEFI state, installation checkpoint/identity, installer cache, management key and pinned guest-host trust, and persistent TLS CA. Compose uses `restart: unless-stopped` and a two-minute stop grace period.
+
+- Use `docker compose stop` for an intentional stopped instance. The wrapper converts SIGINT/SIGTERM into one controlled guest-runtime stop and waits for upstream ACPI cleanup.
+- Use `docker compose down` **without `-v`** to remove the container while retaining its state. Never use `docker compose down -v` on data you intend to keep.
+- A guest reboot preserves the disk and recovery console; the wrapper refreshes live checks after it returns. An in-progress install/configure restart preserves its checkpoint and disk rather than reformatting it.
+- If installation, provisioning, runtime, or health fails, use the authenticated recovery console and container/guest diagnostics. The checkpoint records a sanitized error while retaining the last safe phase. Restarting is an explicit retry; it is not a disk-reset command.
+- A stale/second container against the same storage volume is rejected by an exclusive storage lock before it can open the disk.
+
+The guest remains intentionally unencrypted. Treat the stopped volume, `secrets/`, management key material, CA private key, and backups as equivalent in sensitivity to the guest's files.
+
+## Explicit update and configuration operations
+
+### Native guest updates
+
+Run `omarchy update` in the stock Omarchy terminal for normal updates; `omarchy update -y` is its supported unattended mode. This retains Omarchy's snapshot/keyring/package/migration/update orchestration. Initial bootstrap uses its supported `omarchy update system pkgs` transaction before installing the remoting dependencies. Do not use bare `pacman -Syu` or bypass Omarchy's safeguards. Reboot when the native updater requires it. Matching kernel headers and DKMS are installed for the virtual camera; a kernel-update scenario is not qualified until remoting and `/dev/video10` are rechecked after that reboot.
+
+Container rebuilds and restarts do not reinstall the guest. A post-update start/health failure is actionable: inspect it and preserve state; do not wipe the volume or suppress the check.
+
+### Rotating web credentials or public port
+
+On a ready instance, rotate the web Basic-auth password by privately replacing `secrets/web_password`; update `.env` if changing `WEB_USERNAME`, `HTTPS_PORT`, or `TLS_HOST`; then recreate the service with its selected profile, for example:
+
+```text
+docker compose -f compose.yml -f compose.kvm.yml up -d --force-recreate
+```
+
+Use the portable/GPU file set instead when that is the active profile. The recreated gateway uses the new web secret; the wrapper reconciles the credentials and exact public origin into guest remoting before live readiness. Old credentials must stop working. A ready instance does **not** read or require knowledge of the Linux password, but the shipped Compose file still mounts `secrets/guest_password`: retain an empty file there rather than deleting the mount source. `web_password` remains required. If the public port or TLS host changes, use the new exact URL and update LAN firewall/DNS as needed. Do not change `USERNAME`, `TZ`, or `KEYBOARD` to rotate web credentials.
+
+This operation was exercised with an empty guest-password file, changed web username/password/port, and a long UTF-8 password containing spaces, quotes, backslash, dollar/backtick characters, and later a colon. New credentials worked at the gateway and guest remoting; old credentials were rejected, old Origin was rejected, and the original CA was preserved. This is transport/service evidence, not browser-media qualification.
+
+## Offline backup and restore
+
+Back up only after the source instance is stopped. A live qcow2 copy is not a consistent backup. The complete stopped storage volume is the offline backup unit; `shared/` is outside it and must be backed up separately if desired.
+
+The examples below use an archive in the repository directory for clarity. Store that archive privately, outside version control, and do not overwrite a live source volume.
+
+### POSIX shell
+
+```text
+docker compose down                         # deliberately no -v
+project=omarchy-docker
+source_volume=$(docker volume ls --format '{{.Name}}' \
+  --filter "label=com.docker.compose.project=$project" \
+  --filter 'label=com.docker.compose.volume=omarchy-storage')
+test -n "$source_volume"
+docker run --rm --entrypoint tar -v "$source_volume:/storage:ro" -v "$PWD:/backup" omarchy-docker:local \
+  --sparse --acls --xattrs -C /storage -czf /backup/omarchy-storage-backup.tar.gz .
+```
+
+The default Compose project name is the repository directory name (`omarchy-docker`). If a different `-p` project name was used to launch the source, set `project` to that exact name. Confirm that the filtered query returns the one intended source volume before archiving.
+
+Restore into a deliberately distinct project and named volume, never over the live source:
+
+```text
+restore_project=omarchy-restore
+restore_volume="${restore_project}_omarchy-storage"
+if docker volume inspect "$restore_volume" >/dev/null 2>&1; then
+  echo "Choose a new restore project: target volume already exists." >&2
+  exit 1
+fi
+docker volume create \
+  --label "com.docker.compose.project=$restore_project" \
+  --label 'com.docker.compose.volume=omarchy-storage' \
+  "$restore_volume"
+docker run --rm --entrypoint tar -v "$restore_volume:/storage" -v "$PWD:/backup:ro" omarchy-docker:local \
+  --acls --xattrs --same-permissions -C /storage -xzf /backup/omarchy-storage-backup.tar.gz
+docker compose -p "$restore_project" -f compose.yml -f compose.kvm.yml up -d
+```
+
+For an intentional portable or GPU restore, use the corresponding Compose file set in the final command. Stop the source before starting the restore because the default host port cannot be shared. A distinct restore volume must retain the same guest identity and CA without modifying the source volume.
+
+### PowerShell
+
+```powershell
+docker compose down                         # deliberately no -v
+$project = 'omarchy-docker'
+$sourceVolume = docker volume ls --format '{{.Name}}' `
+  --filter "label=com.docker.compose.project=$project" `
+  --filter 'label=com.docker.compose.volume=omarchy-storage'
+if ([string]::IsNullOrWhiteSpace($sourceVolume)) { throw 'Managed source volume not found.' }
+docker run --rm --entrypoint tar -v "${sourceVolume}:/storage:ro" -v "${PWD}:/backup" omarchy-docker:local `
+  --sparse --acls --xattrs -C /storage -czf /backup/omarchy-storage-backup.tar.gz .
+```
+
+```powershell
+$restoreProject = 'omarchy-restore'
+$restoreVolume = "${restoreProject}_omarchy-storage"
+docker volume inspect $restoreVolume *> $null
+if ($LASTEXITCODE -eq 0) { throw 'Choose a new restore project: target volume already exists.' }
+docker volume create `
+  --label "com.docker.compose.project=$restoreProject" `
+  --label 'com.docker.compose.volume=omarchy-storage' `
+  $restoreVolume
+docker run --rm --entrypoint tar -v "${restoreVolume}:/storage" -v "${PWD}:/backup:ro" omarchy-docker:local `
+  --acls --xattrs --same-permissions -C /storage -xzf /backup/omarchy-storage-backup.tar.gz
+docker compose -p $restoreProject -f compose.yml -f compose.kvm.yml up -d
+```
+
+If `$sourceVolume` contains more than one line, stop and identify the intended source rather than archiving ambiguously. The restore is a verification copy, not an instruction to replace the source. When done, stop the restore with `docker compose -p omarchy-restore ... down` without `-v` if it should remain available for inspection.
+
+## Pinned components and sources
+
+Normal startup does not resolve a moving `latest` installer or remoting URL. The pins are recorded in [`versions.json`](versions.json):
+
+| Component | Pin |
+|---|---|
+| QEMU runtime | `qemux/qemu:7.50@sha256:e7f6fda52503a546fd649670ba46e4bc23dc6dcef275bc3fac48877fbbc430df` |
+| Caddy | `caddy:2@sha256:f2a1290d0463aad60660d4ec134943f183ee2a5f6c3eb7bf32dd984f2f020772` (2.11.7) |
+| Omarchy ISO | `https://iso.omarchy.org/omarchy-4.0.4.iso` (4.0.4), SHA-256 `ddeded2758c48318d201dfdac905ecb28f570441883f0c052ea3cd5d05acf92d` |
+| Selkies package | 2.0.0 x86-64 package, SHA-256 `39d195ac7acb2924f57cfa564aa97f2ede0d6a5f3c92720c1906142c824a8f74` |
+
+Implementation/source anchors:
+
+- [qemus v7.50 entry lifecycle](https://github.com/qemus/qemu/blob/v7.50/src/entry.sh)
+- [official Omarchy unattended-install documentation](https://github.com/basecamp/omarchy/blob/master/manual/51-unattended-installs.md) and [Omarchy ISO integration fixture](https://github.com/omacom/omarchy-iso/blob/HEAD/test/integration.d/base-test.sh)
+- [official Omarchy 4.0.4 checksum](https://iso.omarchy.org/omarchy-4.0.4.iso.sha256)
+- [Omarchy login/session implementation](https://github.com/omacom/omarchy-iso/blob/HEAD/configs/airootfs/usr/share/omarchy-iso/orchestrator/phases_impl.py)
+- [Selkies 2.0.0 settings](https://github.com/selkies-project/selkies/blob/2.0.0/src/selkies/settings.py) and [host-capture documentation](https://github.com/selkies-project/pixelflux#host-capture-external-compositors)
+- [Caddy internal TLS documentation](https://caddyserver.com/docs/caddyfile/directives/tls#internal)
+
+## Running the behavioral tests
+
+The tests require Linux (`fcntl` storage locking). Run them in the built image without KVM, networking, secrets, or a guest disk:
+
+```text
+docker create --name omarchy-tests --network none --entrypoint python3 omarchy-docker:local -m unittest discover -s /opt/omarchy/tests -v
+docker cp ./tests omarchy-tests:/opt/omarchy/tests
+docker start --attach omarchy-tests
+docker rm -v omarchy-tests
+```
+
+Check the test result before removing the container. The final command removes only this isolated test container and its anonymous volume, not a Compose guest volume.
+
+The executable backend probes are included in `.omarchy-media/`. They require host Python with `websocket-client` and `Pillow`, host FFmpeg, Docker access, and a ready disposable test guest. Run from the repository root, replacing the container, origin, username, and password-file path:
+
+```text
+python .omarchy-media/run.py --container TEST_CONTAINER --origin https://HOST:PORT --user WEB_USERNAME --password-file ./secrets/web_password --case clipboard
+```
+
+Repeat with `--case audio` for playback and microphone or `--case webcam` for the virtual camera. These probes change clipboard contents and exercise real guest audio/video devices; do not use an active personal desktop. They explicitly trust a temporary copy of the guest's public CA, never bypass TLS or modify browser trust, and write their measured outcome to `validation/backend-CASE.json`. A recorded failure is not a passing acceptance result.
+
+## Acceptance scenarios and release status
+
+Every row below remains an acceptance requirement. “Unverified” means no claim of success; it does not reduce the requirement.
+
+| Scenario | Required observable outcome | Current status |
+|---|---|---|
+| Fresh install | On empty dedicated KVM storage without `/dev/dri`, official Omarchy installs without console typing; root is Btrfs; automatic stock Hyprland and browser desktop reach ready. | **Partially evidenced.** The final image completed a fresh unattended install through `ready`, including its controlled reboot, with Linux user `devuser` distinct from web user `browser.owner`. Btrfs, stock software-rendered Hyprland, Docker, and media removal passed; actual H.264 decoded to a 1280×720 desktop frame. Real-browser qualification remains unverified. |
+| Development desktop | In browser: terminal/editor type and save `omarchy-container-check`, workspace switch, web page, native build/run, and guest `docker run --rm hello-world` over a five-minute exercise without frozen/missed input. | **Partially evidenced.** Native compilation and ordinary unprivileged-user guest Docker passed, including after restore. Recovery-transport keyboard events opened the stock terminal and wrote exact mixed-case/punctuation text. The browser/editor/workspace/web-page/five-minute scenario remains unverified. |
+| Clipboard | Copy `clipboard-check-Ω-42` host→guest and guest→host exactly; permission denial exposes actionable UI rather than silent loss. | **Backend verified.** Exact Unicode text round-tripped between authenticated WSS and real `wl-copy`/`wl-paste` on the stock Wayland session. Multipart transfers preserved Unicode, CRLF, tabs, and trailing spaces; reconnect read the current guest clipboard. Browser clipboard permissions and denial UI remain unverified. See [backend evidence](validation/backend-clipboard.json). |
+| Audio and microphone | Guest clip plays audibly; enabled browser microphone records intelligible speech; disabling/revoking/disconnecting stops capture. | **Backend verified with synthetic signals.** A 733 Hz guest playback fixture survived WSS/Opus decoding before, during, and after microphone use. A distinct 997 Hz uplink reached the real guest microphone recorder; sender stop produced silence, resume restored it, and disconnect removed owned resources and left silence. No downlink packets followed `AUDIO_STOPPED`. Physical speakers/microphones, browser permissions, and capture-track release remain unverified. See [backend evidence](validation/backend-audio.json). |
+| Webcam | Enabled browser camera reaches guest `BrowserWebcam`; `/dev/video10` has a live changing image and `v4l2-ctl --device=/dev/video10 --all` succeeds; revocation/reconnect leaves no stale unauthorized capture. | **Unverified; current backend probe fails.** The [baseline](validation/backend-webcam-before-timeout.json) delivered changing 1280×720 patterns but retained the last image after sender stop/disconnect. Source now reconciles a one-second v4l2loopback idle timeout, including a user-service pre-start control. After applying that helper to the real guest, the [latest probe](validation/backend-webcam.json) failed at `initial_changing_frames` with unexpected/stale consumer content. Frame clearing, reboot persistence, and physical browser camera behavior are not qualified. |
+| Same session / recovery | Lock guest, unlock through authenticated QEMU console, reboot, retain recovery console, then reconnect normal desktop/media. | **Partially evidenced.** TLS-validated authenticated RFB input unlocked the real native Omarchy screen lock and recovered the existing terminal. Stock desktop/services returned after reboot/recreation. Browser frontend and media reconnection remain unverified. |
+| Host sharing | Host-created unique file is read through `~/Shared`, guest edit round-trips to host, and a read-only host mount stays read-only. | **Evidence recorded on Windows.** Exact round trip succeeded without changing host ownership; recreation with a read-only bind rejected guest writes with `Read-only file system`. |
+| Persistence | Guest-only file/package, container `down` without `-v`, recreate: same file/package/machine identity/CA and no ISO provisioning. | **Evidence recorded on Windows.** Guest file, installed `tree` package, machine identity, and exact public CA persisted through removal/recreation; disk-only boot and live services returned without a Linux-password secret. |
+| Interrupted install/configure | Stop/restart preserves disk; either recovers or reports a preserved-disk recovery error; interrupted configuration resumes without reinstall. | **Evidence recorded on Windows at two distinct boundaries.** During early growing disk writes, before installer reboot, forced interruption preserved the incomplete disk and reached the explicit SSH-deadline recovery error; authenticated recovery remained live. Interruption at the installer's first reboot instead resumed configuration to `ready`. Earlier package/network configuration failures also resumed on the installed disk. This does not claim every possible power-loss timing was tested. |
+| Isolation and errors | Missing credentials, unavailable KVM primary profile, wrong ISO checksum, unknown disk, and second writer fail explicitly before destructive work; no stock/default web password. | **Evidence recorded.** Actual negatives covered missing credentials, CPU 0, unavailable KVM, unknown disk, concurrent storage lock, and corrupt cached ISO. |
+| LAN security | Another LAN client receives refusal for unauthenticated landing/status/desktop/console/WebSocket routes; only intended TLS port is published; untrusted CA cannot use sensitive browser APIs until explicit trust. | **Partially evidenced.** Gateway authentication/origin checks were exercised (401 all routes, 403 foreign/null Origin, 200 exact Origin); browser trust was correctly blocked with `ERR_CERT_AUTHORITY_INVALID` and was not bypassed. Trusted-browser sensitive-API qualification remains unverified. |
+| Guest update | Create Omarchy snapshot, run supported update, reboot, and retain files, remoting, microphone, and rebuilt webcam module; otherwise fail release qualification rather than weaken safeguards. | **Partially evidenced.** Native snapshots and `omarchy update -y` completed, then a real reboot retained files, stock desktop, remoting, and camera-device checks. The repository offered no newer kernel, so post-kernel-upgrade DKMS rebuild and browser-media continuity remain unverified. |
+| Backup/restore | Stop, copy whole storage, restore into a distinct named volume: same guest files/identity/CA; never overwrite live source. | **Evidence recorded on Windows.** Complete stopped-volume copy compared equal with `diff -qr`, then booted in a separate Compose project with the same guest identity/file/package/CA and working remoting/Docker. Source remained stopped and untouched. Archive examples above were not the copy method used in that scenario. |
+| Web credential and port rotation | On initialized guest, rotate web credentials and public port: new desktop/console origin works, old credentials fail, no guest password/reprovisioning required. | **Evidence recorded at service/transport level on Windows.** New credentials worked at gateway, remoting, and recovery transport; old credentials/Origin failed. Empty Linux-password secret and persistent CA verified. Browser-media reconnection remains unverified. |
+| Compatibility: macOS | Native container architecture with `KVM=N` completes install and interactive desktop check; record actual Mac architecture/performance/integrations. | **Experimental; unverified.** |
+| Compatibility: Linux ARM64 | Native ARM64 container architecture with `KVM=N` runs x86 guest under TCG on real hardware. | **Experimental; unverified.** Multi-architecture build success alone is insufficient. |
+
+## Current evidence
+
+The following observations are deliberately narrow:
+
+- Sixteen isolated Python `unittest` behavioral tests passed in the final Linux image: ten destructive-state/locking/checkpoint tests and six endpoint-canonicalization/password-file boundary tests. All shipped Bash/Python parsed with the image interpreters. These checks do not replace actual desktop/media runs.
+- On the current Windows x86-64 Docker Desktop/WSL2 host, the actual `/dev/kvm` ioctl returned API version 12. No `/dev/dri` device was mapped.
+- After two earlier unattended ISO runs reached SDDM, the final reviewed image completed a new disk-free install through `download → install → configure → ready`, including its controlled ACPI stop/start, without console typing or manual guest fixes. Linux user `devuser` differed from web user `browser.owner`. Root was Btrfs; stock Hyprland used the Lua 1280×720 monitor extension and software-rendering environment; ordinary guest Docker passed; installer/seed media were absent. See [`validation/windows-final-fresh-install.txt`](validation/windows-final-fresh-install.txt).
+- A separate final-image install was deliberately interrupted with container SIGKILL on the real guest-reset event after disk writes, while its durable phase was still `install`. Restart used the same primary disk inode (`313871`), reached `configure`, performed the controlled reboot, and became `ready`; QMP then confirmed no attached installer/seed. See [`validation/windows-interrupted-install.txt`](validation/windows-interrupted-install.txt). The interruption occurred at installer reboot, not mid-format.
+- A second interruption targeted early disk writes, before installer reboot: qcow2 grew from 2,686,976 to 3,276,800 bytes before the VM was paused and its container killed. After restart, the unmodified production SSH deadline expired with “Installation did not reach management SSH; disk preserved. Use the recovery console.” Disk inode (`185771`) and size (`3,276,800`) remained unchanged. Authenticated HTTPS exposed that failure, and certificate-validated recovery WSS still returned the real RFB greeting. See [recorded outcome](validation/windows-format-interruption.txt) and [actual interrupted installer surface](validation/windows-format-interruption.png).
+- `v4l2-ctl` reports `/dev/video10` as a real `BrowserWebcam` v4l2loopback output. The resolved PipeWire default sink is `auto_null`. Neither observation proves browser webcam forwarding, audio playback, or microphone capture.
+- Browser-independent clipboard checks compared exact bytes between WSS and real Wayland clipboard producers/consumers, including 60,800-byte inbound and 60,816-byte outbound multipart content and reconnect. Audio checks decoded the expected 733 Hz playback signal from WSS and recorded a separate 997 Hz microphone stimulus inside the guest, including simultaneous duplex operation. Microphone stop and disconnect recordings had zero measured PCM RMS; downlink stop emitted no further audio packets. These are real backend paths driven by explicitly synthetic fixtures, not physical-device or browser claims. See [clipboard evidence](validation/backend-clipboard.json) and [audio/microphone evidence](validation/backend-audio.json).
+- Host-folder round trip and read-only enforcement both passed without host permission changes.
+- A native `cc -Wall -Wextra -Werror` build printed `omarchy-container-check`. Ordinary `docker run --rm hello-world` succeeded as the configured user after Docker-group provisioning and again after offline restore; the host Docker socket was never mounted.
+- Native Selkies 2.0.0 captured the stock external Wayland session over authenticated, certificate-validated WSS. Earlier JPEG decoding produced two 1280×180 stripes. On the final fresh guest, the default CPU H.264 encoder produced a stream that FFmpeg decoded to a real 1280×720 stock desktop frame, including wallpaper, panel, cursor, and notifications. The client explicitly trusted only an exported public CA; host/browser trust was unchanged. This proves backend capture/encoding/transport, **not** browser rendering, audio, microphone, webcam, clipboard, or sustained interactive performance.
+- Paced TLS-validated RFB input opened the stock terminal, wrote exact `AaZz09_:-`, and unlocked the native Omarchy screen lock. Earlier unpaced test keystrokes did not unlock it; that was not passing evidence. Browser console/frontend interaction remains unqualified.
+- Gateway checks observed HTTP 401 for unauthenticated routes; HTTP 403 for foreign/null Origin; HTTP 200 for exact Origin; a long UTF-8 special-character password; and IP TLS `default_sni`. Those tests do not qualify browser media or a trusted real-browser session.
+- A real browser correctly refused the untrusted internal CA with `ERR_CERT_AUTHORITY_INVALID`. No certificate bypass or CA auto-import was used. Therefore trusted-browser desktop and media acceptance remains blocked/unverified, not passed.
+
+- Complete stopped-volume copy/restore, guest file/package/machine identity, web credential/port rotation without the Linux password, and exact CA persistence passed. See [`validation/windows-persistence-rotation.txt`](validation/windows-persistence-rotation.txt) and [`validation/windows-restored-runtime.txt`](validation/windows-restored-runtime.txt).
+- The normal native updater completed with no new kernel available. It reported that the shell did not become ready after its SSH-invoked restart; the subsequent real reboot restored the stock shell/desktop. No safeguard or health failure was suppressed.
+- Actual console captures: [fresh final-image desktop](validation/windows-fresh-desktop.png), [stock restored desktop](validation/windows-restored-desktop.png), [recovered terminal after screen unlock](validation/windows-recovery-unlocked.png), and [original unattended SDDM result](validation/windows-unattended-sddm.png). [Decoded H.264 desktop output](validation/windows-selkies-h264.png) is an actual remoting frame, not a browser screenshot; the earlier [JPEG stripe](validation/windows-selkies-capture.png) is only a partial frame.
+
+Remaining release gates: trusted real Chrome/Edge desktop, clipboard and physical audio/microphone/webcam behavior and revocation; five-minute interactive development exercise; supported **kernel-changing** update/media continuity; another physical LAN client; Linux primary/GPU execution; native macOS and Linux ARM64 execution; Firefox/Safari compatibility. The user chose to leave browser/host trust unchanged during validation. No accessible Linux/Mac/ARM runtime host was available. These missing prerequisites are not substituted with build success or a different desktop.

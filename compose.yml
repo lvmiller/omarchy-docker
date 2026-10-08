@@ -1,0 +1,45 @@
+services:
+  omarchy:
+    image: omarchy-docker:local
+    build: .
+    # Read guest USERNAME from the file, not Windows' inherited login name.
+    env_file:
+      - path: .env
+        required: false
+        format: raw
+    environment:
+      CPU_CORES: ${CPU_CORES:-4}
+      RAM_SIZE: ${RAM_SIZE:-8G}
+      DISK_SIZE: ${DISK_SIZE:-64G}
+      KVM: "N"
+      GPU: "N"
+      PASSWORD_FILE: /run/secrets/guest_password
+      WEB_USERNAME: ${WEB_USERNAME:-omarchy}
+      WEB_PASSWORD_FILE: /run/secrets/web_password
+      TLS_HOST: ${TLS_HOST:?Set TLS_HOST to the LAN DNS name or IP used by clients}
+      HTTPS_PORT: ${HTTPS_PORT:-8006}
+      TZ: ${TZ:-UTC}
+      KEYBOARD: ${KEYBOARD:-us}
+    ports:
+      - "${HTTPS_PORT:-8006}:8443"
+    volumes:
+      - omarchy-storage:/storage
+      - type: bind
+        source: ./shared
+        target: /shared
+        bind:
+          create_host_path: false
+    secrets:
+      - guest_password
+      - web_password
+    restart: unless-stopped
+    stop_grace_period: 2m
+
+volumes:
+  omarchy-storage:
+
+secrets:
+  guest_password:
+    file: ./secrets/guest_password
+  web_password:
+    file: ./secrets/web_password

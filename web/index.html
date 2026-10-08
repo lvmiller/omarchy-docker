@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Omarchy</title>
+  <style>
+    :root { color-scheme: light dark; font: 1rem/1.5 system-ui, sans-serif; }
+    body { max-width: 44rem; margin: 8vh auto; padding: 1.5rem; }
+    nav { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 2rem 0; }
+    a[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+    #phase { font-weight: 600; }
+  </style>
+  <script src="/status.js" defer></script>
+</head>
+<body>
+  <h1>Omarchy</h1>
+  <section aria-live="polite"><p id="phase">Connecting</p><p id="message">Checking the guest session.</p></section>
+  <nav aria-label="Guest access">
+    <a id="desktop" aria-disabled="true" tabindex="-1">Open desktop</a>
+    <a href="/vnc.html?autoconnect=true">Boot / recovery console</a>
+  </nav>
+  <p>The console is available during installation, reboot, and desktop recovery. Microphone and camera capture begin only when you enable them in the desktop client.</p>
+</body>
+</html>

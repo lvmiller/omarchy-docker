@@ -1,0 +1,20 @@
+{
+  "qemu": {
+    "version": "7.50",
+    "image": "qemux/qemu:7.50@sha256:e7f6fda52503a546fd649670ba46e4bc23dc6dcef275bc3fac48877fbbc430df"
+  },
+  "caddy": {
+    "version": "2.11.7",
+    "image": "caddy:2@sha256:f2a1290d0463aad60660d4ec134943f183ee2a5f6c3eb7bf32dd984f2f020772"
+  },
+  "iso": {
+    "version": "4.0.4",
+    "url": "https://iso.omarchy.org/omarchy-4.0.4.iso",
+    "sha256": "ddeded2758c48318d201dfdac905ecb28f570441883f0c052ea3cd5d05acf92d"
+  },
+  "selkies": {
+    "version": "2.0.0",
+    "url": "https://github.com/selkies-project/selkies/releases/download/2.0.0/selkies-2.0.0-x86_64.pkg.tar.zst",
+    "sha256": "39d195ac7acb2924f57cfa564aa97f2ede0d6a5f3c92720c1906142c824a8f74"
+  }
+}

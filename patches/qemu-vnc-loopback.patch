@@ -1,0 +1,24 @@
+--- a/run/display.sh
++++ b/run/display.sh
+@@ -56,9 +56,9 @@
+ case "${DISPLAY,,}" in
+ 
+   "vnc" )
+-    DISPLAY_OPTS="-display vnc=:${port}${LOSSY_OPT} ${VGA_ARG}" ;;
++    DISPLAY_OPTS="-display vnc=127.0.0.1:${port}${LOSSY_OPT} ${VGA_ARG}" ;;
+   "web" )
+-    DISPLAY_OPTS="-display vnc=:${port},websocket=unix:${WSS_SOCKET}${LOSSY_OPT} ${VGA_ARG}" ;;
++    DISPLAY_OPTS="-display vnc=127.0.0.1:${port},websocket=unix:${WSS_SOCKET}${LOSSY_OPT} ${VGA_ARG}" ;;
+   "disabled" )
+     DISPLAY_OPTS="-display none ${VGA_ARG}" ;;
+   "none" )
+@@ -964,7 +964,7 @@
+ DISPLAY_OPTS="-display egl-headless,rendernode=$RENDERNODE"
+ DISPLAY_OPTS+=" -device $VGA"
+ 
+-[[ "${DISPLAY,,}" == "vnc" ]] && DISPLAY_OPTS+=" -vnc :${port}${LOSSY_OPT}"
+-[[ "${DISPLAY,,}" == "web" ]] && DISPLAY_OPTS+=" -vnc :${port},websocket=unix:${WSS_SOCKET}${LOSSY_OPT}"
++[[ "${DISPLAY,,}" == "vnc" ]] && DISPLAY_OPTS+=" -vnc 127.0.0.1:${port}${LOSSY_OPT}"
++[[ "${DISPLAY,,}" == "web" ]] && DISPLAY_OPTS+=" -vnc 127.0.0.1:${port},websocket=unix:${WSS_SOCKET}${LOSSY_OPT}"
+ 
+ return 0

@@ -1,0 +1,6 @@
+services:
+  omarchy:
+    environment:
+      KVM: "Y"
+    devices:
+      - /dev/kvm:/dev/kvm

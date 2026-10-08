@@ -1,0 +1,18 @@
+{
+  "scope": "Real guest backend protocols only; generated media fixtures, not physical browser devices",
+  "case": "clipboard",
+  "evidence": {
+    "status": "passed",
+    "host_to_guest_exact": "clipboard-check-Ω-42",
+    "guest_to_host_exact": "clipboard-check-Ω-42",
+    "actual_guest_consumer": "wl-paste on stock Wayland session",
+    "actual_guest_producer": "wl-copy on stock Wayland session",
+    "multipart_inbound_bytes": 60800,
+    "multipart_outbound_bytes": 60816,
+    "multipart_outbound_sha256": "9f9f8fd885099cd85c8a1306d14b86d59b13366ad32abe8c1fa7621a23cdc075",
+    "unicode_crlf_tabs_trailing_spaces_preserved": true,
+    "disconnect_preserves_guest_clipboard": true,
+    "reconnect_reads_current_guest_clipboard": true,
+    "browser_clipboard_permissions": "not exercised"
+  }
+}

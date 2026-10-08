@@ -1,0 +1,30 @@
+{
+  "status": "passed",
+  "surface": "Real /desktop/ client in isolated Linux Chromium on the Windows Docker Desktop host",
+  "browser_user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/154.0.0.0 Safari/537.36",
+  "secure_context": true,
+  "tls": "Exported public CA trusted only in disposable browser NSS store; no certificate bypass or Windows/user-browser trust changes",
+  "asset_revision": "7938b66678b1d526025ee4e2e221ea0fa0ba2c1c65d7fba27c5e920ee27964bc",
+  "built_native_image": "sha256:8ccaa01c6df1742ddf4312937669910908a45122e776427aa7c31e96c6c6fabf",
+  "deployment": "Feature image recreated successfully; final CSS applied by production asset reconciliation without another VM reboot",
+  "observations": {
+    "default_f8_opens_stock_terminal": "foot",
+    "f8_workspace_switch": 2,
+    "f9_workspace_switch": 3,
+    "f9_hold_seconds_before_shortcut": 2.5,
+    "exact_marker_written_by_browser_typing": "omarchy-super-key-check",
+    "unselected_f8_does_not_switch_workspace": true,
+    "off_f9_does_not_switch_workspace": true,
+    "selector_focus_releases_mapped_super": true,
+    "keyup_over_selector_clears_native_held_keys": true,
+    "off_persists_across_page_reload": true,
+    "shortcuts_work_after_remoting_restart_and_reload": true,
+    "existing_test_terminal_survives_remoting_restart": true,
+    "unchanged_reconciliation_keeps_service_start_time": true
+  },
+  "limitations": [
+    "Physical Windows/Command-key interception not claimed",
+    "Physical user-browser keys and browser media not exercised",
+    "Recovery console does not use the selector"
+  ]
+}

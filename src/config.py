@@ -184,11 +184,16 @@ def make_seed():
     subprocess.run(["genisoimage", "-quiet", "-V", "cidata", "-J", "-r", "-o", str(RUN / "seed.iso"), str(seed)], check=True)
 
 
-def environment_file():
+def environment_file(web_revision):
+    if not re.fullmatch(r"[0-9a-f]{64}", web_revision):
+        raise StateError("Desktop asset reconciliation did not return a valid revision.")
     config = json.loads((RUN / "config.json").read_text())
     credentials = json.loads((RUN / "credentials.json").read_text())
     settings = {"SELKIES_BASIC_AUTH_USER": config["WEB_USERNAME"], "SELKIES_BASIC_AUTH_PASSWORD": credentials["web"],
-                "SELKIES_ALLOWED_ORIGINS": config["PUBLIC_ORIGIN"]}
+                "SELKIES_ALLOWED_ORIGINS": config["PUBLIC_ORIGIN"],
+                "SELKIES_WEB_ROOT": f"/home/{config['USERNAME']}/.local/share/omarchy-docker/desktop"}
+    # The existing atomic reconciler restarts once when settings OR assets change.
+    print(f"# Desktop assets SHA-256: {web_revision}")
     # systemd EnvironmentFile: quoted backslash, double quote, dollar and backtick.
     # This is data sent on SSH stdin, never shell-evaluated.
     for key, value in settings.items():
@@ -250,7 +255,7 @@ if __name__ == "__main__":
         elif operation == "seed":
             make_seed()
         elif operation == "environment":
-            environment_file()
+            environment_file(sys.argv[2])
         elif operation == "desktop":
             desktop_probe()
         elif operation == "runtime":

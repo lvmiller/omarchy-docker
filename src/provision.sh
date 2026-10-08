@@ -58,8 +58,19 @@ fi
 # guests. Its user-unit drop-in also runs before remoting on in-guest reboots.
 ssh_guest python3 < /opt/omarchy/guest/reconcile-camera.py
 
+# Stage the browser extension without editing the installed Selkies package.
+# This also updates already-ready guests without sudo or the Linux password.
+keyboard_revision=$(tar -C /opt/omarchy -cf - guest/reconcile-keyboard.py \
+  web/keyboard-wire.js web/keyboard.js web/keyboard.css |
+  ssh_guest 'set -eu
+    umask 077
+    stage=$(mktemp -d /tmp/omarchy-keyboard.XXXXXX)
+    trap "rm -rf -- \"$stage\"" EXIT
+    tar -xf - -C "$stage"
+    python3 "$stage/guest/reconcile-keyboard.py" "$stage/web"')
+
 # Reconcile credentials/origin on every boot, including already-provisioned guests.
-python3 /opt/omarchy/src/config.py environment |
+python3 /opt/omarchy/src/config.py environment "$keyboard_revision" |
   ssh_guest /usr/local/bin/omarchy-reconcile-remoting
 mode_changed=$(printf '%s\n' "$GPU" | ssh_guest /usr/local/bin/omarchy-reconcile-graphics)
 boot_id=$(ssh_guest cat /proc/sys/kernel/random/boot_id)

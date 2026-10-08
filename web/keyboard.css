@@ -1,0 +1,84 @@
+#omarchy-super-key {
+  position: fixed;
+  z-index: 2147483647;
+  right: 1rem;
+  bottom: 1rem;
+  max-width: min(22rem, calc(100vw - 2rem));
+  color: #f5f5f5;
+  font: 0.875rem/1.4 system-ui, sans-serif;
+}
+
+#omarchy-super-key button,
+#omarchy-super-key select {
+  font: inherit;
+}
+
+.omarchy-super-key-toggle {
+  width: 100%;
+  border: 1px solid #727272;
+  border-radius: 0.45rem;
+  padding: 0.55rem 0.75rem;
+  color: inherit;
+  background: #202124;
+  cursor: pointer;
+  text-align: left;
+}
+
+.omarchy-super-key-toggle::after {
+  float: right;
+  margin-inline-start: 0.75rem;
+  content: "Show";
+}
+
+.omarchy-super-key-toggle[aria-expanded="true"]::after {
+  content: "Hide";
+}
+
+.omarchy-super-key-options {
+  margin-top: 0.4rem;
+  border: 1px solid #727272;
+  border-radius: 0.45rem;
+  padding: 0.75rem;
+  background: #202124;
+  box-shadow: 0 0.35rem 1.2rem rgb(0 0 0 / 45%);
+}
+
+.omarchy-super-key-options label,
+.omarchy-super-key-options select {
+  display: block;
+}
+
+.omarchy-super-key-options select {
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.35rem;
+  color: inherit;
+  background: #111;
+}
+
+.omarchy-super-key-options p {
+  margin: 0.65rem 0 0;
+}
+
+.omarchy-super-key-status:empty {
+  display: none;
+}
+
+.omarchy-super-key-status {
+  color: #d7e9ff;
+}
+
+#omarchy-super-key :focus-visible {
+  outline: 3px solid #8cc8ff;
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .omarchy-super-key-toggle,
+  .omarchy-super-key-options,
+  .omarchy-super-key-options select {
+    border-color: CanvasText;
+    color: CanvasText;
+    background: Canvas;
+  }
+}

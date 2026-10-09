@@ -13,6 +13,7 @@ services:
       DISK_SIZE: ${DISK_SIZE:-64G}
       KVM: "N"
       GPU: "N"
+      GPU_BACKEND: drm
       PASSWORD_FILE: /run/secrets/guest_password
       WEB_USERNAME: ${WEB_USERNAME:-omarchy}
       WEB_PASSWORD_FILE: /run/secrets/web_password

@@ -10,6 +10,7 @@ This is **not** an Omarchy root filesystem running directly in a container, a re
 
 - [Architecture](#architecture)
 - [Host requirements](#host-requirements)
+- [Desktop performance and Windows graphics](#desktop-performance-and-windows-graphics)
 - [Quick start](#quick-start)
 - [Configuration](#configuration)
 - [Using the desktop](#using-the-desktop)
@@ -50,6 +51,7 @@ flowchart LR
 | Host | Profile | Status and prerequisites |
 |---|---|---|
 | Windows 11 x86-64 | Docker Desktop Linux containers, WSL2, KVM override | Primary target; runtime evidence exists on the validation machine. Docker must expose usable nested `/dev/kvm`; Docker Desktop alone does not guarantee that. |
+| Windows 11 x86-64 with WSL GPU access | KVM plus `compose.wsl-gpu.yml`, dedicated `wsl-gpu` image | Opt-in accelerated rendering demonstrated on AMD Radeon; requires `/dev/dxg` and matching WSL D3D12 libraries. Full performance/media qualification remains open. |
 | Linux x86-64 | Docker Engine and KVM override | Primary target; no native Linux-host runtime qualification is recorded. Requires usable `/dev/kvm`. |
 | Linux x86-64 with a render device | KVM plus GPU override | Optional and unverified; not supported on Windows/WSL or non-x86-64 hosts. |
 | macOS, Intel or Apple Silicon | Portable profile with TCG | Experimental and unverified; runs the x86 guest under CPU emulation without a primary-host performance promise. |
@@ -64,6 +66,16 @@ You need:
 - One stable LAN DNS name or IP for browser access, plus control of client certificate trust and the relevant host/LAN firewall rules.
 
 The KVM profile checks the actual device ioctl and fails explicitly when KVM is unavailable. It does not silently fall back to TCG. On ARM hosts, build the native container architecture; do not add `platform: linux/amd64` and introduce a second emulation layer.
+
+## Desktop performance and Windows graphics
+
+**Windows GPU-accelerated guest rendering is implemented as an opt-in profile.** On the validation machine, stock Omarchy/Hyprland and the browser capture path report `virgl (D3D12 (AMD Radeon(TM) Graphics))`. The ordinary KVM profile remains software-rendered; `compose.gpu.yml` remains native-Linux-only.
+
+The Windows path uses WSL's `/dev/dxg`, a private Debian-compatible Mesa D3D12/virglrenderer stack, and patched QEMU surfaceless EGL with `virtio-vga-gl`. It is shared GPU acceleration through a virtual GPU, **not exclusive PCI/VFIO passthrough**, CUDA, Vulkan/Venus, zero-copy capture, or hardware video encoding. Adding `--gpus all` to the standard image does not implement this path.
+
+The accelerated desktop sustained approximately 60 presentation submissions/s in an isolated 60 FPS workload. That is not full faster-desktop acceptance: latency, repeated balanced comparisons, physical Windows browsers/LAN, geometry and media gates still apply. **The shipped stream cap remains 30 FPS and encoding remains software x264.** The 60 FPS/1280×720 overrides were confined to a disposable guest clone; no personal guest disk or deployment configuration was changed.
+
+See the [graphics design, measured comparisons and acceptance gates](REQUIREMENTS.md#desktop-performance-and-windows-graphics-backend), [new GPU evidence](validation/windows-wsl-gpu.json), and [actual accelerated workload](validation/windows-wsl-gpu-workload.png). The [earlier software evaluation](validation/windows-graphics-evaluation.json) is retained separately. Both evaluations use isolated Linux Chromium on loopback, not a physical Windows browser or LAN client. Client-attachment geometry reconciliation and the existing webcam defect remain open.
 
 ## Quick start
 
@@ -152,6 +164,24 @@ docker compose -f compose.yml -f compose.kvm.yml -f compose.gpu.yml up -d
 
 This optional profile changes the guest graphics environment; remoting still uses software encoding. The ordinary KVM profile maps no `/dev/dri` device.
 
+**Opt-in Windows x86-64/WSL2 GPU profile:**
+
+Use a current Windows graphics driver and WSL2/Docker Desktop exposing `/dev/dxg`, usable KVM, and `/usr/lib/wsl/lib/libd3d12.so` plus `libdxcore.so` to the Docker daemon. Set `GPU_ADAPTER` in `.env` to an adapter-name substring; `Radeon` is the profile default and the tested hardware. Other adapters/drivers are not qualified.
+
+```text
+docker build --target wsl-gpu --build-arg BUILD_JOBS=4 -t omarchy-docker:wsl-gpu .
+docker compose -f compose.yml -f compose.kvm.yml -f compose.wsl-gpu.yml config --quiet
+docker compose -f compose.yml -f compose.kvm.yml -f compose.wsl-gpu.yml up -d
+```
+
+The optional build compiles pinned Mesa, virglrenderer and QEMU; the ordinary build does not. Lower `BUILD_JOBS` if build memory is constrained. The profile mounts the daemon-side `/usr/lib/wsl` read-only and maps `/dev/dxg`; it does not fabricate a `/dev/dri` node or require the NVIDIA container toolkit.
+
+**Existing deployment:** stop its current container first, preserve the project name/volume and identity, and append every existing private Compose override to the commands above. Explicit `-f` arguments replace the `.env`/`COMPOSE_FILE` file list; omitting a private override can select different secrets or shared paths. Never start two containers against one guest disk and never use `down -v` to switch profiles.
+
+Startup proves the selected hardware EGL renderer, shared contexts, VirGL capabilities, resource transfers and fences before starting QEMU. Missing devices/libraries, the standard image, a wrong adapter, or failed/software rendering produce an explicit failure, not silent CPU fallback. The implementation also fixes a Mesa D3D12 fence deadlock when cleanup allocates file descriptor zero; normal QEMU/guest shutdown is retained.
+
+**Rollback:** stop using the Windows GPU file set, then start the ordinary `compose.yml` + `compose.kvm.yml` set with the same project, storage and private overrides. This selects `omarchy-docker:local`, `GPU=N` and the default `GPU_BACKEND=drm`. The existing guest helper restores software-rendering settings; changing graphics mode can require a controlled guest reboot. GPU→software→GPU switching was exercised on the same disposable disk.
+
 **Keep the same Compose file set and project name for subsequent commands.** The remaining examples use the KVM file set; substitute your portable/GPU set if different. If you use `-p NAME`, repeat it consistently: changing the project name normally selects a different named volume. Do not launch several profiles against the same guest storage concurrently.
 
 ### 4. Export and explicitly trust the public CA
@@ -193,8 +223,9 @@ The committed [`.env.example`](.env.example) is the operator template. Never com
 | `TZ` | `UTC` | First-install IANA time zone |
 | `KEYBOARD` | `us` | First-install keyboard layout |
 | `RENDERNODE` | `/dev/dri/renderD128` | Render node for the optional Linux GPU profile only |
+| `GPU_ADAPTER` | `Radeon` in Windows GPU profile | Case-insensitive adapter-name substring; startup verifies the actual selected hardware renderer |
 
-Compose supplies `PASSWORD_FILE=/run/secrets/guest_password` and `WEB_PASSWORD_FILE=/run/secrets/web_password` from the local secret files. `KVM` and `GPU` are chosen by the Compose overrides rather than edited as free-form runtime settings.
+Compose supplies `PASSWORD_FILE=/run/secrets/guest_password` and `WEB_PASSWORD_FILE=/run/secrets/web_password` from the local secret files. `KVM`, `GPU` and `GPU_BACKEND` are chosen by the Compose overrides rather than edited as free-form runtime settings. `GPU_BACKEND=drm` is the ordinary/native-Linux default; only the Windows GPU override selects `wsl-d3d12` with `GPU=Y`.
 
 After initialization, changes to `USERNAME`, `TZ`, or `KEYBOARD` are rejected rather than resetting the guest. For an intentionally different installation identity, use a separately configured instance and fresh dedicated volume; do not delete the existing volume as a routine configuration step.
 
@@ -335,6 +366,7 @@ Use the [complete PowerShell/POSIX backup and restore procedures](REQUIREMENTS.m
 | Compose rejects `format: raw` | Upgrade to a current Compose v2 supporting the raw environment-file format; do not remove it and accidentally reintroduce the Windows `USERNAME` collision. |
 | Missing `TLS_HOST` or an Origin rejection | Set a reachable name/IP without scheme/path/port, use the exact configured public URL, and recreate after changing it. |
 | KVM missing or unusable | Check virtualization support and the device exposed to Docker/WSL2. The primary profile must have real KVM; TCG is a separate experimental choice, not an automatic fix. |
+| Windows GPU preflight fails | Use the `wsl-gpu` image and Windows GPU override, not `compose.gpu.yml`. Check daemon-visible `/dev/dxg`, the read-only matching `/usr/lib/wsl` mount, and `GPU_ADAPTER`. A failed hardware/adapter/fence probe must be resolved, not bypassed by deleting the guard or mixing foreign Mesa libraries into the image. |
 | Secret/shared bind mount fails on Windows | Check that the paths exist and Docker can access them. Prefer a local drive or an explicit private Compose path override over a mapped SMB drive. |
 | TLS warning or unavailable browser media API | Export the public CA from this instance, explicitly trust it in the correct client store, and use the matching URL. Never disable certificate verification. |
 | Browser authentication fails | Use `WEB_USERNAME` and `web_password`, not the Linux account/password. Check accidental whitespace/encoding in the secret and cached browser credentials. There is no default password. |
@@ -363,12 +395,13 @@ These labels describe **observed scope**, not a guarantee of complete acceptance
 | Area | Evidence and remaining limit |
 |---|---|
 | Windows/KVM installation | Real KVM ioctl, unattended fresh install, stock software-rendered Hyprland, live remoting, and native guest Docker exercised. Does not qualify every Windows machine. |
+| Windows GPU rendering | Private Mesa D3D12/VirGL/QEMU stack, stock accelerated Hyprland, changing browser video/input, noVNC framebuffer/input, clean shutdown and software rollback exercised on AMD Radeon. Clipboard and synthetic playback/microphone probes passed again in accelerated mode. Accelerated lock/unlock, full faster-desktop, physical media and other GPU/driver qualification remain open. [Evidence](validation/windows-wsl-gpu.json). |
 | Browser desktop and Super selector | Real isolated Linux Chromium on the Windows Docker host rendered the guest, unlocked it, opened the terminal, switched workspaces, and exercised persistence/release/reconnect. No physical Windows-key interception or full daily-development qualification is claimed. [Evidence](validation/browser-super-key.json). |
 | Clipboard | Authenticated WSS and actual Wayland clipboard tools round-tripped Unicode/multipart content and reconnect state. Browser permission/denial UI remains unverified. [Evidence](validation/backend-clipboard.json). |
 | Playback and microphone | Real guest/backend paths passed synthetic signal, concurrent duplex, stop/resume, and disconnect checks. Physical speakers, microphone, browser permissions, and capture-track release remain unverified. [Evidence](validation/backend-audio.json). |
 | Webcam | Device setup exists, but the latest probe fails at `initial_changing_frames` with unexpected/stale content. Frame clearing and physical camera behavior are **not qualified**. [Failure record](validation/backend-webcam.json). |
 | Sharing, persistence, and restore | Host-file round trip, read-only enforcement, recreation, offline volume restore, identity, and CA persistence have recorded Windows evidence. |
-| Updates and recovery | Native update/reboot and recovery transport have evidence. A kernel-changing update with media continuity, browser recovery-console interaction, and full browser-media reconnect remain unverified. |
+| Updates and recovery | Native update/reboot and recovery transport have evidence. The GPU run also exercised actual noVNC browser framebuffer/input and return to the same normal desktop session. Browser-console lock/unlock, a kernel-changing update with media continuity and full browser-media reconnect remain unverified. |
 | Other hosts/browsers | Native Linux/GPU, macOS, Linux ARM64, Firefox/Safari compatibility, and another physical LAN client are not qualified. |
 
 The keyboard browser smoke trusted the exported CA **only inside a disposable Chromium container**. It did not change Windows or the user's browser trust store and did not disable TLS validation.
@@ -400,7 +433,7 @@ The Super-key held-state tests require a Node.js version with the built-in test 
 node --test tests/test_keyboard.cjs
 ```
 
-Sixteen Python behavioral cases and six keyboard cases have recorded passing results. These tests protect state/configuration boundaries and keyboard transitions; they do not replace actual guest/browser/media acceptance runs.
+Twenty Python behavioral cases have passing results, including four graphics-mode/adapter boundaries. Six keyboard cases passed in the earlier keyboard change; they were not rerun for the graphics-only change. These tests protect state/configuration boundaries and keyboard transitions; they do not replace actual guest/browser/media acceptance runs.
 
 ### Backend integration probes
 
@@ -424,6 +457,7 @@ Keep behavioral changes accompanied by relevant tests and observed smoke evidenc
 |---|---|
 | `Dockerfile`, `versions.json` | Pinned runtime, gateway, installer, and remoting dependencies; image assembly |
 | `compose*.yml`, `.env.example` | Portable/KVM/GPU profiles and operator configuration template |
+| `graphics/` | Optional pinned Windows D3D12/VirGL/QEMU build and executable EGL/resource/fence preflight |
 | `src/` | Container lifecycle, persistent state, installation seed, management SSH, QMP, and health checks |
 | `guest/` | Stock-session provisioning and runtime graphics, camera, credentials, and keyboard-asset reconciliation |
 | `web/` | Launch/status page and the native desktop's alternate Super-key extension |
@@ -435,4 +469,4 @@ Keep behavioral changes accompanied by relevant tests and observed smoke evidenc
 
 Core upstream components are [Omarchy](https://github.com/basecamp/omarchy), [qemus/QEMU runtime](https://github.com/qemus/qemu), [Selkies](https://github.com/selkies-project/selkies), and [Caddy](https://github.com/caddyserver/caddy). Initial pins are Omarchy ISO **4.0.4**, runtime **7.50**, Selkies **2.0.0**, and Caddy **2.11.7**; exact artifact digests live in [`versions.json`](versions.json). Those initial pins do not roll an explicitly updated guest back to its original packages.
 
-Upstream components retain their respective licenses. The image copies the runtime, Caddy, and Selkies license notices into `/usr/share/licenses/omarchy-docker`. No separate top-level project license file is currently supplied; this README does not grant a new license.
+Upstream components retain their respective licenses. The image copies the runtime, Caddy, and Selkies license notices into `/usr/share/licenses/omarchy-docker`; the optional Windows graphics stack includes its notices under `/opt/omarchy/graphics/share/licenses`. No separate top-level project license file is currently supplied; this README does not grant a new license.

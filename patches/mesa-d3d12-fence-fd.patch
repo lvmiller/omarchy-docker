@@ -1,0 +1,52 @@
+diff --git a/src/gallium/drivers/d3d12/d3d12_fence.h b/src/gallium/drivers/d3d12/d3d12_fence.h
+--- a/src/gallium/drivers/d3d12/d3d12_fence.h
++++ b/src/gallium/drivers/d3d12/d3d12_fence.h
+@@ -54,6 +54,7 @@ d3d12_fence_wait_event(HANDLE event, int event_fd, uint64_t timeout_ns)
+    return WaitForSingleObject(event, timeout_ms) == WAIT_OBJECT_0;
+ }
+ #else
++#include <fcntl.h>
+ #include <sys/eventfd.h>
+ #include <poll.h>
+ #include <util/libsync.h>
+@@ -68,8 +69,14 @@ d3d12_fence_close_event(HANDLE event, int fd)
+ inline HANDLE
+ d3d12_fence_create_event(int *fd)
+ {
+-   *fd = eventfd(0, 0);
+-   return (HANDLE)(size_t)*fd;
++   *fd = eventfd(0, EFD_CLOEXEC);
++   // NULL requests a synchronous wait, not an event notification.
++   if (*fd == 0) {
++      const int nonzero_fd = fcntl(*fd, F_DUPFD_CLOEXEC, 3);
++      close(*fd);
++      *fd = nonzero_fd;
++   }
++   return *fd < 0 ? nullptr : (HANDLE)(size_t)*fd;
+ }
+ 
+ inline bool
+diff --git a/src/gallium/drivers/d3d12/d3d12_fence.cpp b/src/gallium/drivers/d3d12/d3d12_fence.cpp
+--- a/src/gallium/drivers/d3d12/d3d12_fence.cpp
++++ b/src/gallium/drivers/d3d12/d3d12_fence.cpp
+@@ -76,6 +76,8 @@ d3d12_create_fence_raw(ID3D12Fence *fence, uint64_t value)
+    ret->value = value;
+    ret->event = d3d12_fence_create_event(&ret->event_fd);
+    ret->signaled = false;
++   if (!ret->event)
++      goto fail;
+ 
+    if (FAILED(fence->SetEventOnCompletion(value, ret->event)))
+       goto fail;
+diff --git a/src/gallium/drivers/d3d12/d3d12_video_proc.cpp b/src/gallium/drivers/d3d12/d3d12_video_proc.cpp
+--- a/src/gallium/drivers/d3d12/d3d12_video_proc.cpp
++++ b/src/gallium/drivers/d3d12/d3d12_video_proc.cpp
+@@ -775,6 +775,8 @@ d3d12_video_processor_ensure_fence_finished(struct pipe_video_codec *codec,
+       HANDLE event = {};
+       int event_fd = 0;
+       event = d3d12_fence_create_event(&event_fd);
++      if (!event)
++         goto ensure_fence_finished_fail;
+ 
+       hr = pD3D12Proc->m_spFence->SetEventOnCompletion(fenceValueToWaitOn, event);
+       if (FAILED(hr)) {

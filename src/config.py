@@ -16,6 +16,7 @@ import tempfile
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from state import StateError, atomic_json, atomic_write, read_state, restart_action
+from graphics import validate_graphics, wsl_environment
 
 ROOT = Path("/opt/omarchy")
 RUN = Path("/run/omarchy")
@@ -75,7 +76,8 @@ def public_endpoint(host, port):
 def prepare():
     defaults = {"CPU_CORES": "4", "RAM_SIZE": "8G", "DISK_SIZE": "64G", "KVM": "N", "GPU": "N",
                 "USERNAME": "omarchy", "WEB_USERNAME": "omarchy", "TLS_HOST": "", "HTTPS_PORT": "8006",
-                "TZ": "UTC", "KEYBOARD": "us", "RENDERNODE": "/dev/dri/renderD128"}
+                "TZ": "UTC", "KEYBOARD": "us", "RENDERNODE": "/dev/dri/renderD128",
+                "GPU_BACKEND": "drm", "GPU_ADAPTER": ""}
     config = {key: os.environ.get(key, value) for key, value in defaults.items()}
     if not re.fullmatch(r"[1-9][0-9]*", config["CPU_CORES"]):
         raise StateError("CPU_CORES must be a positive integer.")
@@ -120,16 +122,7 @@ def prepare():
                 os.close(fd)
         except OSError:
             raise StateError("KVM=Y requires usable /dev/kvm (KVM_GET_API_VERSION=12); no TCG fallback.") from None
-    if config["GPU"] == "Y":
-        if platform.machine() != "x86_64" or "microsoft" in platform.release().lower():
-            raise StateError("GPU=Y is supported only on native Linux x86-64 hosts.")
-        if not re.fullmatch(r"/dev/dri/renderD[0-9]+", config["RENDERNODE"]):
-            raise StateError("RENDERNODE must be a /dev/dri/renderD device.")
-        try:
-            fd = os.open(config["RENDERNODE"], os.O_RDWR)
-            os.close(fd)
-        except OSError:
-            raise StateError("Selected GPU render node is unavailable.") from None
+    validate_graphics(config)
     credentials = {"web": secret_line(os.environ.get("WEB_PASSWORD_FILE", "/run/secrets/web_password"))}
     if state is None or state["phase"] != "ready":
         credentials["guest"] = secret_line(os.environ.get("PASSWORD_FILE", "/run/secrets/guest_password"))
@@ -228,7 +221,7 @@ def run_runtime(fresh):
             servers.append(str(ipaddress.ip_address(fields[1])))
     if not servers:
         raise StateError("Docker supplied no usable DNS resolver.")
-    environment = {key: str(config[key]) for key in ("CPU_CORES", "RAM_SIZE", "DISK_SIZE", "KVM", "GPU", "RENDERNODE", "TZ")}
+    environment = {key: str(config[key]) for key in ("CPU_CORES", "RAM_SIZE", "DISK_SIZE", "KVM", "GPU", "GPU_BACKEND", "RENDERNODE", "TZ")}
     environment.update({
         "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
         "HOME": "/root", "LANG": "C.UTF-8", "APP": "Omarchy", "PLATFORM": "x64",
@@ -241,6 +234,8 @@ def run_runtime(fresh):
         "ALLOCATE": "N", "DEBUG": "N", "TRACE": "N", "BOOT": "",
         "DNSMASQ_OPTS": "--no-resolv " + " ".join("--server=" + server for server in servers),
     })
+    if config["GPU"] == "Y" and config["GPU_BACKEND"] == "wsl-d3d12":
+        environment.update(wsl_environment(config["GPU_ADAPTER"]))
     # exec replaces this PID; passwords never occur in exec argv or shell traces.
     os.execve("/run/entry.sh", ["/run/entry.sh"], environment)
 

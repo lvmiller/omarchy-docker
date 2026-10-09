@@ -13,5 +13,7 @@
 !patches/**
 !licenses/
 !licenses/**
+!graphics/
+!graphics/**
 **/__pycache__/
 **/*.pyc

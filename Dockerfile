@@ -1,5 +1,30 @@
 # syntax=docker/dockerfile:1
 FROM caddy:2@sha256:f2a1290d0463aad60660d4ec134943f183ee2a5f6c3eb7bf32dd984f2f020772 AS caddy
+
+# This stage is built only by the explicit wsl-gpu target. The ordinary image
+# keeps its pinned upstream graphics stack, including native Linux support.
+FROM debian:trixie-slim@sha256:a29215f6a35e51e22adffa17f89e9d2ef06214e64a2bad10d765c46aea49f11f AS wsl-graphics
+ARG BUILD_JOBS=4
+RUN test "$(dpkg --print-architecture)" = amd64 \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends \
+       build-essential ca-certificates curl git jq patch xz-utils pkg-config meson ninja-build \
+       python3-venv python3-mako python3-ply python3-yaml python3-packaging python3-setuptools \
+       python3-pyparsing bison flex directx-headers-dev spirv-tools spirv-headers glslang-tools \
+       libdrm-dev libepoxy-dev libegl-dev libglvnd-dev libexpat1-dev libzstd-dev libelf-dev \
+       libglib2.0-dev libpixman-1-dev libpng-dev libjpeg-dev zlib1g-dev \
+       libcap-ng-dev libattr1-dev libaio-dev liburing-dev libslirp-dev libfdt-dev libgnutls28-dev \
+    && rm -rf /var/lib/apt/lists/*
+COPY versions.json /build/versions.json
+COPY --chmod=755 graphics/build.sh /build/build.sh
+COPY patches/mesa-d3d12-fence-fd.patch /build/mesa-d3d12-fence-fd.patch
+RUN /build/build.sh mesa
+RUN /build/build.sh virgl
+COPY patches/qemu-wsl-surfaceless.patch /build/qemu-wsl-surfaceless.patch
+RUN /build/build.sh qemu
+COPY graphics/virgl-probe.c /build/virgl-probe.c
+RUN /build/build.sh probe
+
 FROM qemux/qemu:7.50@sha256:e7f6fda52503a546fd649670ba46e4bc23dc6dcef275bc3fac48877fbbc430df AS bootstrap
 
 COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
@@ -33,5 +58,16 @@ EXPOSE 8443
 HEALTHCHECK --interval=30s --timeout=25s --start-period=2m --retries=3 CMD ["/opt/omarchy/src/healthcheck.sh"]
 ENTRYPOINT ["/usr/bin/tini", "-s", "--", "/opt/omarchy/src/entry.sh"]
 
-FROM lifecycle
+FROM lifecycle AS runtime
 COPY --chmod=755 guest/ /opt/omarchy/guest/
+
+FROM runtime AS wsl-gpu
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+       libepoxy0 libegl1 libopengl0 libdrm2 libexpat1 libzstd1 libelf1t64 \
+       libpng16-16t64 libjpeg62-turbo libcap-ng0 libaio1t64 liburing2 libslirp0 libfdt1 libgnutls30t64 \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+COPY --from=wsl-graphics /opt/omarchy/graphics/ /opt/omarchy/graphics/
+RUN patch --batch --fuzz=0 -d / -p1 < /opt/omarchy/patches/qemus-wsl-display.patch
+
+FROM runtime AS final

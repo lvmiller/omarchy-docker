@@ -1,0 +1,322 @@
+diff --git a/hw/display/virtio-gpu-virgl.c b/hw/display/virtio-gpu-virgl.c
+index 6e298f9..a72e26f 100644
+--- a/hw/display/virtio-gpu-virgl.c
++++ b/hw/display/virtio-gpu-virgl.c
+@@ -1438,6 +1438,12 @@ static int virtio_gpu_virgl_init(VirtIOGPU *g)
+     VirtIOGPUGL *gl = VIRTIO_GPU_GL(g);
+ 
+ #if VIRGL_RENDERER_CALLBACKS_VERSION >= 4
++    if (qemu_egl_is_surfaceless() &&
++        (!qemu_egl_display || !qemu_egl_rn_ctx)) {
++        error_report("surfaceless EGL has no main context for virglrenderer");
++        return -EINVAL;
++    }
++
+     if (qemu_egl_display) {
+         virtio_gpu_3d_cbs.version = 4;
+         virtio_gpu_3d_cbs.get_egl_display = virgl_get_egl_display;
+@@ -1448,6 +1454,11 @@ static int virtio_gpu_virgl_init(VirtIOGPU *g)
+         flags |= VIRGL_RENDERER_THREAD_SYNC;
+ #endif
+     }
++#else
++    if (qemu_egl_is_surfaceless()) {
++        error_report("surfaceless EGL requires virglrenderer callbacks API v4");
++        return -EINVAL;
++    }
+ #endif
+ #ifdef VIRGL_RENDERER_D3D11_SHARE_TEXTURE
+     if (qemu_egl_angle_d3d) {
+diff --git a/include/ui/egl-helpers.h b/include/ui/egl-helpers.h
+index 405ddd9..2fec4b5 100644
+--- a/include/ui/egl-helpers.h
++++ b/include/ui/egl-helpers.h
+@@ -13,6 +13,7 @@ extern EGLDisplay *qemu_egl_display;
+ extern EGLConfig qemu_egl_config;
+ extern DisplayGLMode qemu_egl_mode;
+ extern bool qemu_egl_angle_d3d;
++bool qemu_egl_is_surfaceless(void);
+ 
+ typedef struct egl_fb {
+     int width;
+@@ -70,6 +71,7 @@ EGLDisplay qemu_egl_get_display(EGLNativeDisplayType native,
+ 
+ int qemu_egl_init_dpy_x11(EGLNativeDisplayType dpy, DisplayGLMode mode);
+ int qemu_egl_init_dpy_mesa(EGLNativeDisplayType dpy, DisplayGLMode mode);
++int qemu_egl_init_dpy_surfaceless(DisplayGLMode mode);
+ 
+ #endif
+ 
+@@ -81,6 +83,7 @@ EGLContext qemu_egl_init_ctx(void);
+ bool qemu_egl_has_dmabuf(void);
+ 
+ bool egl_init(const char *rendernode, DisplayGLMode mode, Error **errp);
++bool egl_init_surfaceless(DisplayGLMode mode, Error **errp);
+ void egl_cleanup(void);
+ 
+ const char *qemu_egl_get_error_string(void);
+diff --git a/qapi/ui.json b/qapi/ui.json
+index b2c42a7..70fef5a 100644
+--- a/qapi/ui.json
++++ b/qapi/ui.json
+@@ -1363,10 +1363,15 @@
+ # @rendernode: Which DRM render node should be used.  Default is the
+ #     first available node on the host.
+ #
++# @surfaceless: Use Mesa's surfaceless EGL platform.
++#     Requires hardware GL and EGL_KHR_surfaceless_context.
++#     DRM nodes and DMA-BUF scanout are not supported.
++#
+ # Since: 3.1
+ ##
+ { 'struct'  : 'DisplayEGLHeadless',
+-  'data'    : { '*rendernode' : 'str' } }
++  'data'    : { '*rendernode' : 'str',
++                '*surfaceless' : 'bool' } }
+ 
+ ##
+ # @DisplayDBus:
+diff --git a/ui/egl-headless.c b/ui/egl-headless.c
+index ba27efc..5b95a3b 100644
+--- a/ui/egl-headless.c
++++ b/ui/egl-headless.c
+@@ -83,11 +83,27 @@ static void egl_scanout_texture(DisplayChangeListener *dcl,
+ 
+ #ifdef CONFIG_GBM
+ 
++static void egl_report_surfaceless_dmabuf_unsupported(void)
++{
++    static bool reported;
++
++    if (!reported) {
++        error_report("egl-headless: DMA-BUF scanout is unsupported with "
++                     "surfaceless EGL; use texture scanout");
++        reported = true;
++    }
++}
++
+ static void egl_scanout_dmabuf(DisplayChangeListener *dcl,
+                                QemuDmaBuf *dmabuf)
+ {
+     uint32_t width, height, texture;
+ 
++    if (qemu_egl_is_surfaceless()) {
++        egl_report_surfaceless_dmabuf_unsupported();
++        return;
++    }
++
+     egl_dmabuf_import_texture(dmabuf);
+     texture = qemu_dmabuf_get_texture(dmabuf);
+     if (!texture) {
+@@ -108,6 +124,12 @@ static void egl_cursor_dmabuf(DisplayChangeListener *dcl,
+     uint32_t width, height, texture;
+     egl_dpy *edpy = container_of(dcl, egl_dpy, dcl);
+ 
++    if (qemu_egl_is_surfaceless()) {
++        egl_report_surfaceless_dmabuf_unsupported();
++        egl_fb_destroy(&edpy->cursor_fb);
++        return;
++    }
++
+     if (dmabuf) {
+         egl_dmabuf_import_texture(dmabuf);
+         texture = qemu_dmabuf_get_texture(dmabuf);
+@@ -126,7 +148,9 @@ static void egl_cursor_dmabuf(DisplayChangeListener *dcl,
+ static void egl_release_dmabuf(DisplayChangeListener *dcl,
+                                QemuDmaBuf *dmabuf)
+ {
+-    egl_dmabuf_release_texture(dmabuf);
++    if (!qemu_egl_is_surfaceless()) {
++        egl_dmabuf_release_texture(dmabuf);
++    }
+ }
+ 
+ #endif
+@@ -214,7 +238,16 @@ static void early_egl_headless_init(DisplayOptions *opts)
+         mode = opts->gl;
+     }
+ 
+-    egl_init(opts->u.egl_headless.rendernode, mode, &error_fatal);
++    if (opts->u.egl_headless.surfaceless) {
++        if (opts->u.egl_headless.rendernode) {
++            error_report("egl-headless: rendernode and surfaceless are "
++                         "mutually exclusive");
++            exit(1);
++        }
++        egl_init_surfaceless(mode, &error_fatal);
++    } else {
++        egl_init(opts->u.egl_headless.rendernode, mode, &error_fatal);
++    }
+ }
+ 
+ static void egl_headless_init(DisplayState *ds, DisplayOptions *opts)
+diff --git a/ui/egl-helpers.c b/ui/egl-helpers.c
+index d689f18..5308031 100644
+--- a/ui/egl-helpers.c
++++ b/ui/egl-helpers.c
+@@ -29,6 +29,12 @@ EGLDisplay *qemu_egl_display;
+ EGLConfig qemu_egl_config;
+ DisplayGLMode qemu_egl_mode;
+ bool qemu_egl_angle_d3d;
++static bool qemu_egl_surfaceless;
++
++bool qemu_egl_is_surfaceless(void)
++{
++    return qemu_egl_surfaceless;
++}
+ 
+ /* ------------------------------------------------------------------ */
+ 
+@@ -541,9 +547,10 @@ EGLDisplay qemu_egl_get_display(EGLNativeDisplayType native,
+ 
+ static int qemu_egl_init_dpy(EGLNativeDisplayType dpy,
+                              EGLenum platform,
+-                             DisplayGLMode mode)
++                             DisplayGLMode mode,
++                             bool surfaceless)
+ {
+-    static const EGLint conf_att_core[] = {
++    EGLint conf_att_core[] = {
+         EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+         EGL_RENDERABLE_TYPE, EGL_OPENGL_BIT,
+         EGL_RED_SIZE,   5,
+@@ -552,7 +559,7 @@ static int qemu_egl_init_dpy(EGLNativeDisplayType dpy,
+         EGL_ALPHA_SIZE, 0,
+         EGL_NONE,
+     };
+-    static const EGLint conf_att_gles[] = {
++    EGLint conf_att_gles[] = {
+         EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+         EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
+         EGL_RED_SIZE,   5,
+@@ -566,7 +573,21 @@ static int qemu_egl_init_dpy(EGLNativeDisplayType dpy,
+     EGLint n;
+     bool gles = (mode == DISPLAY_GL_MODE_ES);
+ 
+-    qemu_egl_display = qemu_egl_get_display(dpy, platform);
++    if (surfaceless) {
++        conf_att_core[1] = EGL_PBUFFER_BIT;
++        conf_att_gles[1] = EGL_PBUFFER_BIT;
++    }
++
++    if (surfaceless) {
++        if (!epoxy_has_egl_extension(NULL, "EGL_EXT_platform_base") ||
++            !epoxy_has_egl_extension(NULL, "EGL_MESA_platform_surfaceless")) {
++            error_report("egl: EGL_MESA_platform_surfaceless is not supported");
++            return -1;
++        }
++        qemu_egl_display = eglGetPlatformDisplayEXT(platform, dpy, NULL);
++    } else {
++        qemu_egl_display = qemu_egl_get_display(dpy, platform);
++    }
+     if (qemu_egl_display == EGL_NO_DISPLAY) {
+         error_report("egl: eglGetDisplay failed: %s", qemu_egl_get_error_string());
+         return -1;
+@@ -604,18 +625,30 @@ static int qemu_egl_init_dpy(EGLNativeDisplayType dpy,
+ int qemu_egl_init_dpy_x11(EGLNativeDisplayType dpy, DisplayGLMode mode)
+ {
+ #ifdef EGL_KHR_platform_x11
+-    return qemu_egl_init_dpy(dpy, EGL_PLATFORM_X11_KHR, mode);
++    return qemu_egl_init_dpy(dpy, EGL_PLATFORM_X11_KHR, mode, false);
+ #else
+-    return qemu_egl_init_dpy(dpy, 0, mode);
++    return qemu_egl_init_dpy(dpy, 0, mode, false);
+ #endif
+ }
+ 
+ int qemu_egl_init_dpy_mesa(EGLNativeDisplayType dpy, DisplayGLMode mode)
+ {
+ #ifdef EGL_MESA_platform_gbm
+-    return qemu_egl_init_dpy(dpy, EGL_PLATFORM_GBM_MESA, mode);
++    return qemu_egl_init_dpy(dpy, EGL_PLATFORM_GBM_MESA, mode, false);
+ #else
+-    return qemu_egl_init_dpy(dpy, 0, mode);
++    return qemu_egl_init_dpy(dpy, 0, mode, false);
++#endif
++}
++
++int qemu_egl_init_dpy_surfaceless(DisplayGLMode mode)
++{
++#if defined(EGL_MESA_platform_surfaceless) && \
++    defined(EGL_PLATFORM_SURFACELESS_MESA)
++    return qemu_egl_init_dpy(EGL_DEFAULT_DISPLAY,
++                             EGL_PLATFORM_SURFACELESS_MESA, mode, true);
++#else
++    error_report("egl: EGL_MESA_platform_surfaceless is not available");
++    return -1;
+ #endif
+ }
+ #endif
+@@ -734,6 +767,72 @@ bool egl_init(const char *rendernode, DisplayGLMode mode, Error **errp)
+     return true;
+ }
+ 
++#if defined(CONFIG_LINUX) && defined(CONFIG_GBM)
++
++static bool egl_renderer_is_software(const char *renderer)
++{
++    return g_str_has_prefix(renderer, "llvmpipe") ||
++           g_str_has_prefix(renderer, "softpipe") ||
++           g_str_has_prefix(renderer, "SWR") ||
++           g_str_has_prefix(renderer, "Software Rasterizer") ||
++           g_strrstr(renderer, "Microsoft Basic Render Driver");
++}
++#endif
++
++bool egl_init_surfaceless(DisplayGLMode mode, Error **errp)
++{
++    ERRP_GUARD();
++
++    if (mode == DISPLAY_GL_MODE_OFF) {
++        error_setg(errp, "egl: turning off GL doesn't make sense");
++        return false;
++    }
++
++#if defined(CONFIG_LINUX) && defined(CONFIG_GBM)
++    const GLubyte *renderer;
++    qemu_egl_rn_fd = -1;
++
++    if (qemu_egl_init_dpy_surfaceless(mode) < 0) {
++        error_setg(errp, "egl: surfaceless platform initialization failed");
++        return false;
++    }
++    if (!epoxy_has_egl_extension(qemu_egl_display,
++                                 "EGL_KHR_surfaceless_context")) {
++        error_setg(errp,
++                   "egl: EGL_KHR_surfaceless_context is required for "
++                   "surfaceless EGL");
++        return false;
++    }
++
++    qemu_egl_rn_ctx = qemu_egl_init_ctx();
++    if (!qemu_egl_rn_ctx) {
++        error_setg(errp,
++                   "egl: failed to create a surfaceless EGL main context");
++        return false;
++    }
++
++    renderer = glGetString(GL_RENDERER);
++    if (!renderer) {
++        error_setg(errp, "egl: surfaceless EGL did not expose GL_RENDERER");
++        return false;
++    }
++    if (egl_renderer_is_software((const char *)renderer)) {
++        error_setg(errp,
++                   "egl: surfaceless EGL selected software renderer '%s'",
++                   renderer);
++        return false;
++    }
++
++    qemu_egl_surfaceless = true;
++    display_opengl = 1;
++    return true;
++#else
++    error_setg(errp,
++               "egl: surfaceless EGL is supported only on Linux builds with GBM");
++    return false;
++#endif
++}
++
+ void egl_cleanup(void)
+ {
+     if (qemu_egl_rn_ctx) {

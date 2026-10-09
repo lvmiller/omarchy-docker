@@ -6,6 +6,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from config import public_endpoint, secret_line
 from state import StateError
+from graphics import require_adapter, validate_graphics
 
 
 class EndpointTests(unittest.TestCase):
@@ -48,6 +49,27 @@ class PasswordFileTests(unittest.TestCase):
                 self.path.write_bytes(value)
                 with self.assertRaises(StateError):
                     secret_line(self.path)
+
+
+class GraphicsValidationTests(unittest.TestCase):
+    def test_unintended_adapter_is_rejected_after_successful_rendering(self):
+        # Mesa's substring selector can fall back to another physical adapter.
+        with self.assertRaises(StateError):
+            require_adapter({"success": True, "gl_renderer": "D3D12 (Intel Graphics)"}, "Radeon")
+
+    def test_adapter_match_is_case_insensitive(self):
+        renderer = "D3D12 (AMD Radeon(TM) Graphics)"
+        self.assertEqual(require_adapter({"success": True, "gl_renderer": renderer}, "radeon"), renderer)
+
+    def test_failed_or_malformed_probe_cannot_enable_hardware(self):
+        for result in ([], {}, {"success": False, "gl_renderer": "D3D12 (AMD Radeon)"},
+                       {"success": "false", "gl_renderer": "D3D12 (AMD Radeon)"}):
+            with self.subTest(result=result), self.assertRaises(StateError):
+                require_adapter(result, "Radeon")
+
+    def test_windows_backend_cannot_silently_run_as_software(self):
+        with self.assertRaises(StateError):
+            validate_graphics({"GPU_BACKEND": "wsl-d3d12", "GPU": "N"})
 
 
 if __name__ == "__main__":

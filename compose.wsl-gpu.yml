@@ -1,0 +1,20 @@
+# Windows x86-64/WSL2 only; combine with compose.yml and compose.kvm.yml.
+services:
+  omarchy:
+    image: omarchy-docker:wsl-gpu
+    build:
+      context: .
+      target: wsl-gpu
+    environment:
+      GPU: "Y"
+      GPU_BACKEND: wsl-d3d12
+      GPU_ADAPTER: ${GPU_ADAPTER:-Radeon}
+    devices:
+      - /dev/dxg:/dev/dxg
+    volumes:
+      - type: bind
+        source: /usr/lib/wsl
+        target: /usr/lib/wsl
+        read_only: true
+        bind:
+          create_host_path: false

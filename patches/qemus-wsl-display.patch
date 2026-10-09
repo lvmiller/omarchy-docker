@@ -1,0 +1,18 @@
+--- a/run/display.sh
++++ b/run/display.sh
+@@ -90,4 +90,15 @@
+ enabled "$GPU" || return 0
+ 
++if [[ ${GPU_BACKEND:-drm} == wsl-d3d12 ]]; then
++  DISPLAY_OPTS="-display egl-headless,surfaceless=on -device virtio-vga-gl"
++  case "${DISPLAY,,}" in
++    web ) DISPLAY_OPTS+=" -vnc 127.0.0.1:${port},websocket=unix:${WSS_SOCKET}${LOSSY_OPT}" ;;
++    vnc ) DISPLAY_OPTS+=" -vnc 127.0.0.1:${port}${LOSSY_OPT}" ;;
++    * ) error "Windows GPU rendering requires the authenticated web/recovery display"; exit 87 ;;
++  esac
++  info "Windows GPU rendering: basic VirGL over surfaceless EGL/D3D12; software remoting encoding."
++  return 0
++fi
++
+ msg="Configuring display drivers..."
+ enabled "$DEBUG" && echo "$msg"

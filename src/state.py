@@ -22,6 +22,29 @@ ERRORS = {
     "media": "Installation media could not be detached and verified; provisioning stopped before reboot.",
 }
 
+# qemus 7.50 disk.sh: implicit device/image sources and addMedia fallbacks.
+# Keep this independent of file type: a dangling link can become live later.
+RUNTIME_ROOT = Path("/")
+RUNTIME_ALIASES = (
+    "disk", "data.img", "data.raw", "data.qcow2",
+    "disk.img", "disk.raw", "disk.qcow2",
+    "start.iso", "mount.iso", "drivers.iso", "setup.img", "setup.dmg",
+    *(f"data{number}{suffix}" for number in range(2, 7) for suffix in (".img", ".raw", ".qcow2")),
+    *(f"disk{number}{suffix}" for number in range(1, 7) for suffix in (".img", ".raw", ".qcow2")),
+    *(f"disk{number}" for number in range(1, 7)),
+    *(f"dev/disk{number}" for number in range(1, 7)),
+    *(f"storage{number}" for number in range(2, 7)),
+)
+
+
+def reject_runtime_aliases():
+    for name in RUNTIME_ALIASES:
+        try:
+            (RUNTIME_ROOT / name).lstat()
+        except FileNotFoundError:
+            continue
+        raise StateError("Unmanaged runtime disk/media mount is not supported.")
+
 
 class StateError(RuntimeError):
     pass
@@ -54,6 +77,7 @@ def atomic_json(path, value):
 
 @contextlib.contextmanager
 def storage_claim(storage):
+    restart_action(storage, read_state(storage))
     directory = Path(storage) / "omarchy"
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     fd = os.open(directory / "instance.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
@@ -94,6 +118,7 @@ def disk_present(storage):
 def restart_action(storage, state):
     """Only a disk-free initial/download checkpoint can authorize creation."""
     storage = Path(storage)
+    reject_runtime_aliases()
     exists = disk_present(storage)
     # Upstream also recognizes alternate images/media. Never let it adopt these.
     for path in storage.iterdir():

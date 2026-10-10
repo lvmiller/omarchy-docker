@@ -6,6 +6,8 @@ import sys
 import tempfile
 import unittest
 
+from unittest.mock import patch
+import os
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from state import (StateError, initialize, promote_installer, read_state, record_failure,
                    restart_action, storage_claim, transition)
@@ -18,6 +20,11 @@ class InstallationStateTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.storage = Path(self.directory.name)
+        self.runtime = self.storage / "runtime-root"
+        self.runtime.mkdir()
+        root = patch("state.RUNTIME_ROOT", self.runtime)
+        root.start()
+        self.addCleanup(root.stop)
 
     def initialize(self):
         return initialize(self.storage, ISO, "omarchy", "UTC", "us")
@@ -106,6 +113,95 @@ class InstallationStateTests(unittest.TestCase):
         (self.storage / "start.iso").write_bytes(b"unknown recovery medium")
         with self.assertRaises(StateError):
             self.initialize()
+
+    def test_all_runtime_aliases_reject_each_checkpoint_before_writes(self):
+        # Independent inventory from pinned disk.sh, not the implementation's list.
+        aliases = ["disk", "data.img", "data.raw", "data.qcow2", "disk.img", "disk.raw",
+                   "disk.qcow2", "start.iso", "mount.iso", "drivers.iso", "setup.img", "setup.dmg"]
+        for number in range(1, 7):
+            aliases += [f"disk{number}", f"dev/disk{number}"]
+            aliases += [f"disk{number}.{extension}" for extension in ("img", "raw", "qcow2")]
+            if number > 1:
+                aliases += [f"data{number}.{extension}" for extension in ("img", "raw", "qcow2")]
+                aliases += [f"storage{number}"]
+        for phase in (None, "download", "ready"):
+            if phase == "download":
+                self.initialize()
+            elif phase == "ready":
+                (self.storage / "data.qcow2").write_bytes(b"managed guest")
+                for next_phase in ("install", "configure", "ready"):
+                    transition(self.storage, next_phase)
+            for alias in aliases:
+                with self.subTest(phase=phase, alias=alias):
+                    path = self.runtime / alias
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(b"must not be opened for writing")
+                    before = {p.relative_to(self.storage): p.read_bytes()
+                              for p in self.storage.rglob("*") if p.is_file()}
+                    with self.assertRaises(StateError):
+                        self.initialize()
+                    with self.assertRaises(StateError):
+                        with storage_claim(self.storage):
+                            self.fail("Unsafe storage was claimed")
+                    after = {p.relative_to(self.storage): p.read_bytes()
+                             for p in self.storage.rglob("*") if p.is_file()}
+                    self.assertEqual(before, after)
+                    path.unlink()
+
+    def test_runtime_symlinks_directories_and_fifo_are_rejected(self):
+        path = self.runtime / "disk1.qcow2"
+        path.symlink_to(self.runtime / "absent")
+        with self.assertRaises(StateError):
+            self.initialize()
+        path.unlink()
+        target = self.runtime / "target"
+        target.write_bytes(b"untouched")
+        path.symlink_to(target)
+        with self.assertRaises(StateError):
+            self.initialize()
+        self.assertEqual(target.read_bytes(), b"untouched")
+        path.unlink()
+        path.mkdir()
+        with self.assertRaises(StateError):
+            self.initialize()
+        path.rmdir()
+        os.mkfifo(path)
+        with self.assertRaises(StateError):
+            self.initialize()
+        path.unlink()
+        self.assertFalse((self.storage / "omarchy").exists())
+
+    def test_managed_primary_special_paths_fail_closed(self):
+        disk = self.storage / "data.qcow2"
+        disk.symlink_to(self.storage / "missing")
+        with self.assertRaises(StateError):
+            self.initialize()
+        disk.unlink()
+        disk.mkdir()
+        with self.assertRaises(StateError):
+            self.initialize()
+        disk.rmdir()
+        os.mkfifo(disk)
+        with self.assertRaises(StateError):
+            self.initialize()
+        self.assertFalse((self.storage / "omarchy").exists())
+
+    def test_storage_media_dangling_links_are_rejected_at_all_checkpoints(self):
+        for phase in (None, "download", "ready"):
+            if phase == "download":
+                self.initialize()
+            elif phase == "ready":
+                (self.storage / "data.qcow2").touch()
+                for next_phase in ("install", "configure", "ready"):
+                    transition(self.storage, next_phase)
+            for alias in ("data.img", "data.raw", "start.iso", "drivers.iso", "setup.img",
+                          "windows.setup.img", "setup.dmg", "other.qcow2"):
+                with self.subTest(phase=phase, alias=alias):
+                    path = self.storage / alias
+                    path.symlink_to(self.storage / "missing")
+                    with self.assertRaises(StateError):
+                        self.initialize()
+                    path.unlink()
 
 
 if __name__ == "__main__":

@@ -9,22 +9,12 @@ if [[ ${OMARCHY_FRESH:-N} == Y ]]; then
   [[ $(python3 /opt/omarchy/src/state.py phase) == download ]] || exit 1
   python3 /opt/omarchy/src/config.py disk
   python3 /opt/omarchy/src/state.py status download 'Downloading and verifying the pinned official installer.'
-  install -d -m 700 /storage/omarchy/install /storage/omarchy/ssh
   iso=/storage/omarchy/install/omarchy.iso
-  sha=$(jq -r .iso.sha256 /opt/omarchy/versions.json)
-  url=$(jq -r .iso.url /opt/omarchy/versions.json)
-  if [[ -e $iso ]]; then
-    python3 /opt/omarchy/src/state.py verify "$iso" "$sha" || {
-      python3 /opt/omarchy/src/state.py fail download
-      exit 1
-    }
-  else
-    if ! curl --fail --location --proto '=https' --tlsv1.2 --connect-timeout 30 --max-time 14400 \
-      --output "$iso.part" "$url" || ! python3 /opt/omarchy/src/state.py promote "$iso.part" "$iso" "$sha"; then
-      python3 /opt/omarchy/src/state.py fail download
-      exit 1
-    fi
+  if ! python3 /opt/omarchy/src/installer.py acquire; then
+    python3 /opt/omarchy/src/state.py fail download
+    exit 1
   fi
+  install -d -m 700 /storage/omarchy/ssh
   if [[ ! -f /storage/omarchy/ssh/id_ed25519 ]]; then
     ssh-keygen -q -t ed25519 -N '' -C omarchy-docker-management -f /storage/omarchy/ssh/id_ed25519
   fi

@@ -207,6 +207,20 @@ On empty managed storage, startup downloads and verifies the official ISO, perfo
 - Initial installation can take time and needs network/package access. A running web page or container is not sufficient proof of guest readiness. Docker may report unhealthy while initial installation has not reached `ready`; inspect the reported phase rather than resetting storage.
 - `Ctrl+C` stops `logs --follow`; it does not stop the detached container.
 
+## Installer downloads and recovery
+
+Interrupted downloads retain a partial file bound to the exact manifest URL, ISO version and SHA-256. Restarting resumes matching bytes; a server that refuses byte ranges triggers an explicit clean restart rather than unchecked appending. Only a complete SHA-256 match can promote media for installation. Transfers allow at most five attempts within a four-hour download deadline, with bounded connection and low-speed timeouts and HTTPS-only redirects.
+
+A corrupt final ISO or mismatched partial binding fails closed; restart does not silently delete it. For a **disk-free `download` checkpoint only**, stop the instance and explicitly remove the known installer artifacts:
+
+```text
+docker compose -f compose.yml -f compose.kvm.yml stop omarchy
+docker compose -f compose.yml -f compose.kvm.yml run --rm --no-deps --entrypoint python3 omarchy /opt/omarchy/src/installer.py repair
+docker compose -f compose.yml -f compose.kvm.yml up -d
+```
+
+Preserve your actual file set, private overrides and project name. Repair takes the same exclusive storage claim and removes only `omarchy.iso`, its partial file and binding metadata. It preserves the checkpoint, installation identity and lock; it refuses any guest disk, later phase, symlinked artifact or running instance. It is not a reset or repair procedure for an installed guest.
+
 ## Configuration
 
 The committed [`.env.example`](.env.example) is the operator template. Never commit your populated `.env` or password files.

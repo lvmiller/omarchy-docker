@@ -118,7 +118,7 @@ Using a private editor, create these two files with **different, nonempty passwo
 | `secrets/web_password` | Browser HTTP Basic authentication at the gateway, desktop, and recovery console |
 | `secrets/guest_password` | Initial Linux account provisioning and the guest's login, lock screen, and sudo password |
 
-Save one UTF-8 line without a byte-order mark. One final LF or CRLF is removed; embedded line breaks and NUL bytes are rejected, while spaces and punctuation are preserved. Do not put actual passwords in `.env`, commands, Git, screenshots, or issue reports. There are **no shipped default passwords**.
+Save one UTF-8 line without a byte-order mark, containing **1–256 bytes** before its optional final LF or CRLF. The limit counts encoded bytes, not characters, and applies to both passwords so gateway, recovery-console and Linux-account hashing agree. Embedded line breaks, NUL and BOM are rejected; spaces and punctuation are preserved. Preflight identifies the invalid web or guest file before writing persistent storage. Do not put actual passwords in `.env`, commands, Git, screenshots, or issue reports. There are **no shipped default passwords**.
 
 On POSIX hosts, also restrict the files after creating them:
 

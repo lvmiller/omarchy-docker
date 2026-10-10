@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Validate operator input before disk work; construct private runtime/seed files."""
 import base64
-from decimal import Decimal
 import fcntl
 import ipaddress
 import json
@@ -13,94 +12,25 @@ import shlex
 import subprocess
 import sys
 import tempfile
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from state import StateError, atomic_json, atomic_write, read_state, restart_action
 from graphics import validate_graphics, wsl_environment
+from settings import ConfigError, secret_line, validate_settings
 
 ROOT = Path("/opt/omarchy")
 RUN = Path("/run/omarchy")
 
 
-def secret_line(path):
-    try:
-        value = Path(path).read_bytes().decode("utf-8")
-    except (OSError, UnicodeError):
-        raise StateError("Missing, unreadable, or non-UTF-8 password file.") from None
-    if value.endswith("\r\n"):
-        value = value[:-2]
-    elif value.endswith("\n"):
-        value = value[:-1]
-    if not value or any(c in value for c in "\r\n\0"):
-        raise StateError("Password files must contain one nonempty UTF-8 line without NUL.")
-    return value
-
-
-def size(value, ram=False):
-    value = value.upper().replace(" ", "")
-    if ram and value in {"MAX", "HALF"}:
-        return value.lower(), None
-    match = re.fullmatch(r"([0-9]+(?:\.[0-9]+)?)([KMGT]?)(?:B)?", value)
-    if not match:
-        raise StateError("Invalid RAM_SIZE or DISK_SIZE; use an upstream size such as 8G or 64G.")
-    amount = Decimal(match[1])
-    unit = match[2] or ("M" if ram and amount >= 130 else "G")
-    count = int(amount * (1024 ** ("KMGT".index(unit) + 1)))
-    if count <= 0 or count % 512:
-        raise StateError("Resource sizes must be positive and disk-sector aligned.")
-    return f"{match[1]}{unit}", count
-
-
-def public_endpoint(host, port):
-    if not re.fullmatch(r"[0-9]{1,5}", port) or not 1 <= int(port) <= 65535:
-        raise StateError("HTTPS_PORT must be between 1 and 65535.")
-    port = str(int(port))
-    try:
-        address = ipaddress.ip_address(host)
-        if address.is_unspecified or address.is_multicast:
-            raise StateError("TLS_HOST must identify one client-reachable host.")
-        if address.version == 6 and address.scope_id:
-            raise StateError("Scoped IPv6 addresses are not supported in browser URLs.")
-        host = str(address)
-        authority = f"[{host}]" if address.version == 6 else host
-    except ValueError:
-        if (len(host) > 253 or not host or any(not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", label)
-                                              for label in host.split("."))):
-            raise StateError("TLS_HOST must be one DNS name or IP without a scheme, path, or port.") from None
-        host = host.lower()
-        authority = host
-    return {"TLS_HOST": host, "HTTPS_PORT": port, "TLS_AUTHORITY": authority,
-            "PUBLIC_ORIGIN": "https://" + authority + (":" + port if port != "443" else "")}
-
-
 def prepare():
-    defaults = {"CPU_CORES": "4", "RAM_SIZE": "8G", "DISK_SIZE": "64G", "KVM": "N", "GPU": "N",
-                "USERNAME": "omarchy", "WEB_USERNAME": "omarchy", "TLS_HOST": "", "HTTPS_PORT": "8006",
-                "TZ": "UTC", "KEYBOARD": "us", "RENDERNODE": "/dev/dri/renderD128",
-                "GPU_BACKEND": "drm", "GPU_ADAPTER": ""}
-    config = {key: os.environ.get(key, value) for key, value in defaults.items()}
-    if not re.fullmatch(r"[1-9][0-9]*", config["CPU_CORES"]):
-        raise StateError("CPU_CORES must be a positive integer.")
-    if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", config["USERNAME"]) or config["USERNAME"] == "root":
-        raise StateError("USERNAME must be a valid lowercase non-root Linux username.")
-    if not re.fullmatch(r"[A-Za-z0-9_.@-]{1,64}", config["WEB_USERNAME"]):
-        raise StateError("WEB_USERNAME must use ASCII letters, digits, dot, underscore, @ or hyphen.")
-    if config["KVM"] not in {"Y", "N"} or config["GPU"] not in {"Y", "N"}:
-        raise StateError("KVM and GPU must be Y or N.")
-    config.update(public_endpoint(config["TLS_HOST"], config["HTTPS_PORT"]))
-    try:
-        ZoneInfo(config["TZ"])
-    except (ZoneInfoNotFoundError, ValueError):
-        raise StateError("TZ must be an installed IANA timezone.") from None
-    if not re.fullmatch(r"[a-z0-9_-]{1,32}", config["KEYBOARD"]):
-        raise StateError("KEYBOARD must be a keyboard-layout identifier.")
-    config["RAM_SIZE"], _ = size(config["RAM_SIZE"], ram=True)
-    config["DISK_SIZE"], config["DISK_BYTES"] = size(config["DISK_SIZE"])
-    if config["DISK_BYTES"] <= 2 * 1024**3 + 2 * 1024**2:
-        raise StateError("DISK_SIZE must leave space after the 2 GiB ESP and GPT reserves.")
+    config = validate_settings(os.environ)
     storage = Path("/storage")
     if not storage.is_dir():
         raise StateError("/storage must be a writable persistent directory.")
+    state = read_state(storage)
+    restart_action(storage, state)
+    credentials = {"web": secret_line(os.environ.get("WEB_PASSWORD_FILE", "/run/secrets/web_password"), "Web password")}
+    if state is None or state["phase"] != "ready":
+        credentials["guest"] = secret_line(os.environ.get("PASSWORD_FILE", "/run/secrets/guest_password"), "Guest password")
     try:
         with tempfile.TemporaryFile(dir=storage) as probe:
             probe.write(b"storage-probe")
@@ -108,8 +38,6 @@ def prepare():
             os.fsync(probe.fileno())
     except OSError:
         raise StateError("/storage is not writable.") from None
-    state = read_state(storage)
-    restart_action(storage, state)
     if config["KVM"] == "Y":
         if platform.machine() != "x86_64":
             raise StateError("The x86-64 guest requires an x86-64 KVM host; use explicit experimental KVM=N on ARM.")
@@ -123,9 +51,6 @@ def prepare():
         except OSError:
             raise StateError("KVM=Y requires usable /dev/kvm (KVM_GET_API_VERSION=12); no TCG fallback.") from None
     validate_graphics(config)
-    credentials = {"web": secret_line(os.environ.get("WEB_PASSWORD_FILE", "/run/secrets/web_password"))}
-    if state is None or state["phase"] != "ready":
-        credentials["guest"] = secret_line(os.environ.get("PASSWORD_FILE", "/run/secrets/guest_password"))
     # Only allowlisted settings are passed to upstream; no arbitrary QEMU options.
     atomic_json(RUN / "config.json", config)
     atomic_json(RUN / "credentials.json", credentials)
@@ -148,13 +73,6 @@ def assert_disk():
             raise StateError("DISK_SIZE shrink is forbidden; restore the existing capacity or increase it.")
         if info.get("backing-filename"):
             raise StateError("Managed primary disk must not depend on an external backing image.")
-    # Reject implicit upstream mount points before its disk discovery runs.
-    for name in ("data.img", "data.raw", "data.qcow2", "disk.img", "disk.raw", "disk.qcow2", "start.iso", "mount.iso", "drivers.iso", "setup.img", "setup.dmg"):
-        if (Path("/") / name).exists():
-            raise StateError("Unmanaged runtime disk/media mount is not supported.")
-    for number in range(2, 7):
-        if Path(f"/storage{number}").exists():
-            raise StateError("One managed guest disk per container is supported.")
 
 
 def make_seed():
@@ -206,6 +124,7 @@ def desktop_probe():
 
 
 def run_runtime(fresh):
+    assert_disk()
     config = json.loads((RUN / "config.json").read_text())
     credentials = json.loads((RUN / "credentials.json").read_text())
     # network.sh recreates its resolver snapshot under our private umask, then
@@ -259,7 +178,7 @@ if __name__ == "__main__":
             sys.stdout.write(json.loads((RUN / "credentials.json").read_text())[operation.split("-")[0]])
         else:
             raise StateError("Unknown configuration operation.")
-    except (StateError, OSError, ValueError, subprocess.CalledProcessError) as error:
+    except (ConfigError, StateError, OSError, ValueError, subprocess.CalledProcessError) as error:
         # Exceptions from HTTP can include URLs, never credentials; no raw commands.
-        print(str(error) if isinstance(error, StateError) else "Configuration operation failed; inspect the named input or service.", file=sys.stderr)
+        print(str(error) if isinstance(error, (ConfigError, StateError)) else "Configuration operation failed; inspect the named input or service.", file=sys.stderr)
         sys.exit(1)

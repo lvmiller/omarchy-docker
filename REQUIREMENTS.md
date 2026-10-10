@@ -501,6 +501,8 @@ Every row below remains an acceptance requirement. “Unverified” means no cla
 
 The following observations are deliberately narrow:
 
+- Fresh-install acquisition was exercised through the real supervisor/upstream `execve` boundary with its inherited exclusive storage claim. The read-only cache supplied the pinned 6,185,304,064-byte official ISO; verification completed and the guest advanced into installation/configuration. This observation does not by itself qualify subsequent provisioning or media.
+
 - Twenty isolated Python `unittest` behavioral tests passed in the Linux image: the existing sixteen state/locking/checkpoint and endpoint/password boundaries plus four graphics-mode/adapter cases. Earlier shipped Bash/Python parsing and six keyboard tests have recorded passes; those unchanged checks were not rerun for the graphics backend. These checks do not replace actual desktop/media runs.
 - On the current Windows x86-64 Docker Desktop/WSL2 host, the actual `/dev/kvm` ioctl returned API version 12. No `/dev/dri` device was mapped.
 - After two earlier unattended ISO runs reached SDDM, the final reviewed image completed a new disk-free install through `download → install → configure → ready`, including its controlled ACPI stop/start, without console typing or manual guest fixes. Linux user `devuser` differed from web user `browser.owner`. Root was Btrfs; stock Hyprland used the Lua 1280×720 monitor extension and software-rendering environment; ordinary guest Docker passed; installer/seed media were absent. See [`validation/windows-final-fresh-install.txt`](validation/windows-final-fresh-install.txt).

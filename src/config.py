@@ -150,6 +150,7 @@ def run_runtime(fresh):
         "IP": "10.203.0.2", "MASK": "255.255.255.0", "PROTECT": "Y",
         "USERNAME": config["WEB_USERNAME"], "PASSWORD": credentials["web"],
         "OMARCHY_INSTALL_USERNAME": config["USERNAME"], "OMARCHY_FRESH": fresh,
+        "OMARCHY_LOCK_FD": os.environ.get("OMARCHY_LOCK_FD", ""),
         "ALLOCATE": "N", "DEBUG": "N", "TRACE": "N", "BOOT": "",
         "DNSMASQ_OPTS": "--no-resolv " + " ".join("--server=" + server for server in servers),
     })

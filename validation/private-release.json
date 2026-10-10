@@ -1,28 +1,28 @@
 {
   "schema_version": 1,
-  "version": "v0.1.0-setup.1",
-  "release_url": "https://github.com/lvmiller/omarchy-docker/releases/tag/v0.1.0-setup.1",
-  "workflow_url": "https://github.com/lvmiller/omarchy-docker/actions/runs/38033032502",
+  "version": "v0.1.0-setup.2",
+  "release_url": "https://github.com/lvmiller/omarchy-docker/releases/tag/v0.1.0-setup.2",
+  "workflow_url": "https://github.com/lvmiller/omarchy-docker/actions/runs/38035264848",
   "source": {
     "repository": "https://github.com/lvmiller/omarchy-docker",
-    "revision": "0d1cff7c4e59be7e73ceb661094b97130bd97b03"
+    "revision": "4ef2738727fdfd8613ab6245234b58514b7532f9"
   },
   "images": {
     "standard": {
-      "digest": "sha256:c70fdfd081ae9446fe3234ac38492a49c4a866f142e97a2f8c4df89edd4a7b7c",
+      "digest": "sha256:aea8be5153a83e4a3eb1a8c40a621a7eb5881cf5006079708f6a44736029eb02",
       "platforms": [
         "linux/amd64",
         "linux/arm64"
       ],
-      "reference": "ghcr.io/lvmiller/omarchy-docker@sha256:c70fdfd081ae9446fe3234ac38492a49c4a866f142e97a2f8c4df89edd4a7b7c",
+      "reference": "ghcr.io/lvmiller/omarchy-docker@sha256:aea8be5153a83e4a3eb1a8c40a621a7eb5881cf5006079708f6a44736029eb02",
       "target": "final"
     },
     "wsl_gpu": {
-      "digest": "sha256:d50017da9364605aac5914ca62bffa52288aeb855168140214879ef22e5760b4",
+      "digest": "sha256:f5a227675c3d139e2b9a75e9c5d531ca75238c27f4c7ce7a6299e737a78f37c1",
       "platforms": [
         "linux/amd64"
       ],
-      "reference": "ghcr.io/lvmiller/omarchy-docker-wsl-gpu@sha256:d50017da9364605aac5914ca62bffa52288aeb855168140214879ef22e5760b4",
+      "reference": "ghcr.io/lvmiller/omarchy-docker-wsl-gpu@sha256:f5a227675c3d139e2b9a75e9c5d531ca75238c27f4c7ce7a6299e737a78f37c1",
       "target": "wsl-gpu"
     }
   },
@@ -46,32 +46,38 @@
   "downloaded_assets": {
     "sha256sums_verified": true,
     "manifest_artifact_hashes_verified": true,
-    "zip_sha256": "6e2e09430427d96da14881d63113d766ebc5fffbe1d3e244bee18e0493191e5b",
+    "zip_sha256": "3d0e12f82f4c705db740ce5c42f392cd942dbbb8b268c9ca2e5eaa4831fbfab6",
     "standalone_bundle_smokes": [
       {
         "profile": "kvm",
         "init_exit_code": 0,
-        "resolved_image": "ghcr.io/lvmiller/omarchy-docker@sha256:c70fdfd081ae9446fe3234ac38492a49c4a866f142e97a2f8c4df89edd4a7b7c",
+        "resolved_image": "ghcr.io/lvmiller/omarchy-docker@sha256:aea8be5153a83e4a3eb1a8c40a621a7eb5881cf5006079708f6a44736029eb02",
         "no_build": true,
         "distinct_generated_passwords": true,
-        "project_name": "published-bundle-kvm-20261010"
+        "missing_image_doctor_exit_code": 1,
+        "missing_image_is_only_diagnostic": true
       },
       {
         "profile": "wsl-gpu",
         "init_exit_code": 0,
-        "resolved_image": "ghcr.io/lvmiller/omarchy-docker-wsl-gpu@sha256:d50017da9364605aac5914ca62bffa52288aeb855168140214879ef22e5760b4",
+        "resolved_image": "ghcr.io/lvmiller/omarchy-docker-wsl-gpu@sha256:f5a227675c3d139e2b9a75e9c5d531ca75238c27f4c7ce7a6299e737a78f37c1",
         "no_build": true,
         "distinct_generated_passwords": true,
-        "project_name": "published-bundle-wsl-gpu-20261010"
+        "missing_image_doctor_exit_code": 1,
+        "missing_image_is_only_diagnostic": true
       }
     ]
   },
   "local_registry_access": {
-    "docker_pull": "unauthorized with existing host credentials",
+    "attempted_reference": "ghcr.io/lvmiller/omarchy-docker@sha256:c70fdfd081ae9446fe3234ac38492a49c4a866f142e97a2f8c4df89edd4a7b7c",
+    "docker_pull": "First prerelease pull was unauthorized with existing host credentials. It was not repeated merely to reconfirm missing authentication.",
     "github_cli_packages_api": "HTTP 403: credential lacks read:packages",
     "credentials_modified": false,
-    "limit": "Local guest runtime used a local build of the same source; the published registry image was not locally pulled or booted.",
-    "missing_image_doctor_exit_code": 1
+    "limit": "Neither published registry image was locally pulled or booted. Guest runtime acceptance used the local source build; the subsequent host-only prerequisite fix was exercised from the actual downloaded replacement bundle."
   },
-  "qualification": "Private prerelease, not production or cross-platform runtime qualification. ARM64 registry manifest verified; no native ARM64 guest host was exercised."
+  "qualification": "Private prerelease, not production or cross-platform runtime qualification. ARM64 registry manifest verified; no native ARM64 guest host was exercised.",
+  "supersedes": {
+    "version": "v0.1.0-setup.1",
+    "reason": "Stop missing-image preflight before misleading image-dependent capability checks."
+  }
 }

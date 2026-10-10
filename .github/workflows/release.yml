@@ -1,0 +1,201 @@
+name: Private prerelease
+
+# Deliberately no push/tag schedule: publication requires an explicit dispatch.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'New version, e.g. v0.1.0-setup.1 (always published as a prerelease)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: private-release
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+    permissions:
+      contents: read
+
+  preflight:
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      standard: ${{ steps.names.outputs.standard }}
+      wsl_gpu: ${{ steps.names.outputs.wsl_gpu }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Require private source/packages and an unused release version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: python3 tools/release.py check-private --repository "$GITHUB_REPOSITORY" --new-version "$VERSION"
+      - name: Require complete setup delivery before pushing images
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from tools.release import REQUIRED_FILES
+          missing = [name for name in REQUIRED_FILES if not Path(name).is_file()]
+          if missing:
+              raise SystemExit('Missing release assets: ' + ', '.join(missing))
+          PY
+      - name: Select private package names
+        id: names
+        run: |
+          python3 - <<'PY'
+          import os
+          from tools.release import image_names
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              for key, value in image_names(os.environ['GITHUB_REPOSITORY']).items():
+                  output.write(f'{key}={value}\n')
+          PY
+
+  images:
+    needs: preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: standard
+            target: final
+            platforms: linux/amd64,linux/arm64
+          - variant: wsl_gpu
+            target: wsl-gpu
+            platforms: linux/amd64
+    env:
+      DOCKER_BUILD_SUMMARY: 'false'
+      DOCKER_BUILD_RECORD_UPLOAD: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # Emulation is scoped to this disposable runner; WSL builds stay native.
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+        if: matrix.variant == 'standard'
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Build and push private immutable image
+        id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          target: ${{ matrix.target }}
+          platforms: ${{ matrix.platforms }}
+          push: true
+          tags: ${{ needs.preflight.outputs[matrix.variant] }}:${{ inputs.version }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ inputs.version }}
+          provenance: mode=min
+          sbom: true
+          # GHA caches are private to this private repository, isolated by target.
+          cache-from: type=gha,scope=release-${{ matrix.variant }}
+          cache-to: type=gha,mode=max,scope=release-${{ matrix.variant }}
+      - name: Record actual Buildx manifest digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          VARIANT: ${{ matrix.variant }}
+          IMAGE: ${{ needs.preflight.outputs[matrix.variant] }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from tools.release import DIGEST
+          digest = os.environ['DIGEST']
+          if not DIGEST.fullmatch(digest):
+              raise SystemExit('Buildx returned no valid image digest')
+          Path('digests').mkdir()
+          Path('digests', os.environ['VARIANT'] + '.txt').write_text(digest + '\n', encoding='ascii')
+          PY
+          docker buildx imagetools inspect "$IMAGE@$DIGEST"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: digest-${{ matrix.variant }}
+          path: digests/${{ matrix.variant }}.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [preflight, images]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: digest-*
+          merge-multiple: true
+          path: digests
+      - name: Verify published packages stayed private
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: python3 tools/release.py check-private --repository "$GITHUB_REPOSITORY" --require-packages --new-version "$VERSION"
+      - name: Render source Compose without credentials or host paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          empty_env="$RUNNER_TEMP/compose-empty.env"
+          touch "$empty_env"
+          docker compose --env-file "$empty_env" -f compose.yml config --no-interpolate --no-env-resolution --no-path-resolution --no-normalize --format json > "$RUNNER_TEMP/base.json"
+          docker compose --env-file "$empty_env" -f compose.wsl-gpu.yml config --no-interpolate --no-env-resolution --no-path-resolution --no-normalize --no-consistency --format json > "$RUNNER_TEMP/wsl.json"
+      - name: Assemble digest lock and self-contained image-only assets
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          python3 tools/release.py assemble \
+            --repository "$GITHUB_REPOSITORY" --version "$VERSION" --revision "$GITHUB_SHA" \
+            --standard-digest "$(cat digests/standard.txt)" --wsl-digest "$(cat digests/wsl_gpu.txt)" \
+            --base-config "$RUNNER_TEMP/base.json" --wsl-config "$RUNNER_TEMP/wsl.json" --output release
+      - name: Validate image-only assets without starting a guest
+        shell: bash
+        run: |
+          set -euo pipefail
+          export TLS_HOST=ci.invalid
+          empty_env="$RUNNER_TEMP/compose-empty.env"
+          docker compose --env-file "$empty_env" -f release/compose.yml config --no-env-resolution --quiet
+          docker compose --env-file "$empty_env" -f release/compose.yml -f release/compose.kvm.yml -f release/compose.wsl-gpu.yml config --no-env-resolution --quiet
+      - name: Publish private prerelease (never latest/stable)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          NOTES: |
+            Private setup prerelease; not a claim of production readiness or universal host/GPU compatibility.
+            The ZIP includes setup helpers, documentation, image-only Compose overlays, source/dependency metadata, and SHA256SUMS. release.json pins actual Buildx image digests; no local-build fallback is supplied.
+            Authenticate private downloads with `gh auth login`. Authenticate Docker separately using `docker login ghcr.io -u YOUR_GITHUB_LOGIN`; at the password prompt use a PAT (classic) with read:packages and package access (authorize organization SSO when required). Never store tokens in .env or command arguments. Publication itself uses only GITHUB_TOKEN.
+            Standard image: linux/amd64 + linux/arm64 (the x86-64 guest is emulated on arm64; do not enable KVM there). WSL GPU image: linux/amd64 only. See bundled README/REQUIREMENTS and setup --help before deployment.
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$VERSION — setup prerelease" --draft --prerelease --latest=false --notes "$NOTES" \
+            "release/omarchy-docker-$VERSION.zip" release/release.json release/SHA256SUMS release/compose*.yml
+          gh release edit "$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false

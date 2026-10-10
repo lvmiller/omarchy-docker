@@ -1,0 +1,51 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  behavior:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install isolated media-test dependencies
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/omarchy-tests"
+          "$RUNNER_TEMP/omarchy-tests/bin/python" -m pip install --disable-pip-version-check Pillow==12.3.0 websocket-client==1.9.0
+          echo "$RUNNER_TEMP/omarchy-tests/bin" >> "$GITHUB_PATH"
+      - name: Python behavior suites
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Node behavior suites
+        run: node --test tests/test_*.cjs
+      - name: Compose safety checks (no guest execution)
+        shell: bash
+        run: |
+          set -euo pipefail
+          empty_env="$RUNNER_TEMP/compose-empty.env"
+          touch "$empty_env"
+          export TLS_HOST=ci.invalid
+          export OMARCHY_IMAGE=omarchy-ci:standard OMARCHY_WSL_GPU_IMAGE=omarchy-ci:wsl-gpu
+          docker compose --env-file "$empty_env" -f compose.yml config --no-env-resolution --quiet
+          docker compose --env-file "$empty_env" -f compose.yml -f compose.kvm.yml config --no-env-resolution --quiet
+          docker compose --env-file "$empty_env" -f compose.yml -f compose.kvm.yml -f compose.gpu.yml config --no-env-resolution --quiet
+          docker compose --env-file "$empty_env" -f compose.yml -f compose.kvm.yml -f compose.wsl-gpu.yml config --no-env-resolution --quiet
+          if test -f compose.iso-cache.yml; then
+            mkdir -p "$RUNNER_TEMP/iso-cache"
+            export INSTALLER_CACHE_DIR="$RUNNER_TEMP/iso-cache"
+            docker compose --env-file "$empty_env" -f compose.yml -f compose.iso-cache.yml config --no-env-resolution --quiet
+          fi
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Dockerfile safety checks (no image publication)
+        run: |
+          docker buildx build --check --target final --platform linux/amd64,linux/arm64 .
+          docker buildx build --check --target wsl-gpu --platform linux/amd64 .

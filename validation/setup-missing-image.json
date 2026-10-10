@@ -1,0 +1,24 @@
+{
+  "scope": "Actual downloaded private-release project with unavailable local registry image; no registry credentials changed",
+  "before": {
+    "exit_code": 1,
+    "diagnostics": [
+      "WARN: Selected image is not available locally; authenticate to its registry or pull it before launch.",
+      "WARN: Selected storage free space could not be measured read-only.",
+      "FAIL: Docker daemon cannot verify bind access to resolved shared directory; ensure the path is Docker-accessible and the selected image is locally available/authenticated.",
+      "FAIL: Docker daemon cannot verify bind access to resolved secret file; ensure the path is Docker-accessible and the selected image is locally available/authenticated.",
+      "FAIL: Docker daemon cannot verify bind access to resolved secret file; ensure the path is Docker-accessible and the selected image is locally available/authenticated.",
+      "FAIL: KVM=Y requires Docker-visible /dev/kvm with KVM_GET_API_VERSION=12; no TCG fallback.",
+      "FAIL: TZ is not installed in the Linux runtime image.",
+      "INFO: Docker daemon capacity resolved. {\"cpus\": 16, \"memory\": 15141638144}",
+      "INFO: Resolved profile inspected. {\"cpu_cores\": \"4\", \"disk_size\": \"64G\", \"gpu\": \"N\", \"image\": \"ghcr.io/lvmiller/omarchy-docker@sha256:c70fdfd081ae9446fe3234ac38492a49c4a866f142e97a2f8c4df89edd4a7b7c\", \"kvm\": \"Y\", \"ram_size\": \"8G\"}"
+    ]
+  },
+  "after": {
+    "exit_code": 1,
+    "diagnostics": [
+      "FAIL: Selected image is not available locally; authenticate to its registry and pull it, or explicitly build the selected source image. Storage, mount, device, and runtime-timezone checks were not run."
+    ]
+  },
+  "result": "Missing image is now a hard prerequisite; no unexecuted storage/device/timezone capability is reported as failed."
+}

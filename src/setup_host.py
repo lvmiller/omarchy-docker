@@ -777,9 +777,11 @@ def doctor(project: Path) -> dict[str, Any]:
     if image:
         available = _command(["docker", "image", "inspect", image])
         if available is None or available.returncode:
-            diagnostics.append(_diagnostic("warn", "Selected image is not available locally; authenticate to its registry or pull it before launch."))
+            diagnostics.append(_diagnostic("fail", "Selected image is not available locally; authenticate to its registry and pull it, or explicitly build the selected source image. Storage, mount, device, and runtime-timezone checks were not run."))
+            return {"ok": False, "diagnostics": diagnostics, "model": config}
     else:
         diagnostics.append(_diagnostic("fail", "Resolved Compose model has no image; normal deployment must not build implicitly."))
+        return {"ok": False, "diagnostics": diagnostics, "model": config}
     inputs = _resolved_inputs(config, environment)
     shared_mount = _resolved_mount(config, inputs["shared"], "/probe")
     shared_path = _bind_source(inputs["shared"])

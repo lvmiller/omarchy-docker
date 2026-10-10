@@ -190,7 +190,7 @@ python setup.py init --profile kvm --tls-host desktop.example.test --build
 
 ### Read-only doctor and launch phases
 
-`python setup.py doctor` never initializes inputs, creates volumes, pulls images, or changes storage. It resolves the persisted Compose model and reports the minimum Python/Compose versions, Linux daemon availability, settings/secret contract, shared/secret bind reachability, image presence, port ownership, installation identity, KVM API-version-12 probe, and configured GPU validator. It warns when the selected private image is not local so the operator can log in/pull it; it does not pull. Capacity information is informational rather than a workload-sizing promise.
+`python setup.py doctor` never initializes inputs, creates volumes, pulls images, or starts the VM. It resolves the persisted model and checks daemon/Linux availability, settings/secret contract, actual shared/secret mounts, port ownership, installed identity, KVM API version 12, and the configured GPU validator. The selected image must already be local: a missing image is an explicit prerequisite failure, not evidence of a missing KVM device or timezone. Pull the authenticated private image or explicitly build the source image first; image-dependent checks are not run until it is available. Existing storage/checkpoints are inspected read-only; inaccessible or malformed metadata is an error. Capacity results and warnings are not workload-sizing guarantees.
 
 ```text
 python setup.py up --no-wait

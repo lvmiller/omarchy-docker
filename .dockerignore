@@ -15,5 +15,7 @@
 !licenses/**
 !graphics/
 !graphics/**
+!tools/
+!tools/build_camera_package.py
 **/__pycache__/
 **/*.pyc

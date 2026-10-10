@@ -4,7 +4,7 @@ Run a real, persistent **x86-64 Omarchy virtual machine** inside Docker and acce
 
 This is **not** an Omarchy root filesystem running directly in a container, a replacement X11 desktop, or a multi-user desktop service. Use a separate instance and storage volume for each owner.
 
-> **Qualification status:** this is a locally buildable implementation with substantial Windows/KVM runtime evidence, not a fully qualified cross-platform release. Browser desktop/keyboard behavior has been exercised in isolated Chromium; clipboard, audio, and microphone have backend evidence, but physical browser-device qualification remains incomplete. **The latest webcam backend probe fails.** Read [Current verification](#current-verification) before depending on media or compatibility-host support.
+> **Qualification status:** this is a locally buildable implementation with substantial Windows/KVM runtime evidence, not a fully qualified cross-platform release. Browser desktop/keyboard behavior has been exercised in isolated Chromium; clipboard, audio, microphone, and webcam have backend evidence, but physical browser-device qualification remains incomplete. The webcam backend now passes active delivery, privacy clearing, reconnect, remoting restart, and guest reboot. Read [Current verification](#current-verification) before depending on media or compatibility-host support.
 
 ## Contents
 
@@ -285,7 +285,7 @@ Fullscreen and Keyboard Lock are not required for this alternate key. The **phys
 
 Use the native Selkies desktop controls for media and clipboard integration. The guest's playback path uses its actual PipeWire default-sink monitor; microphone forwarding uses the remoting service's virtual input path. The guest camera device is `/dev/video10`, named **BrowserWebcam**.
 
-Microphone and camera capture start disabled. Enable them explicitly in the desktop client and grant the relevant browser permission. Permission denial or an untrusted origin is not something the container can override. Physical browser media behavior is not fully qualified, and the current webcam probe has a recorded failure; see [Current verification](#current-verification).
+Microphone and camera capture start disabled. Enable them explicitly in the desktop client and grant the relevant browser permission. Permission denial or an untrusted origin is not something the container can override. Synthetic webcam backend checks now pass, but physical browser media behavior and permission/revocation handling remain unqualified; see [Current verification](#current-verification).
 
 ### Host files and guest Docker
 
@@ -402,7 +402,7 @@ Use the [complete PowerShell/POSIX backup and restore procedures](REQUIREMENTS.m
 | Container is running but desktop is unavailable | Read the launch-page phase, `/run/omarchy/web/status.json`, and service logs. Readiness requires the real guest/session/remoting checks, not merely an HTTP server. |
 | Unknown disk, changed identity, or storage lock error | Stop and verify project name, mounted storage, original identity settings, and other running instances. Do not delete checkpoints, disks, or locks to bypass the safeguard. |
 | Installation was interrupted | Restart to retry the recorded phase. If it reports a preserved-disk recovery error, use the console and diagnostics; restart is not permission to reformat. |
-| Clipboard/audio/microphone/camera fails | Check secure context, browser permissions, and desktop toggles, then consult the qualification table. The current webcam backend failure is a known open gate, not proof of a permission-only problem. |
+| Clipboard/audio/microphone/camera fails | Check secure context, browser permissions, desktop toggles, and the qualification table. Older ready guests need `docker compose exec -it omarchy /opt/omarchy/src/camera-upgrade.sh`; the verified backend does not establish physical browser-device or permission behavior. |
 | `~/Shared` cannot be written | Check the host directory, its ownership/ACLs, and whether the bind mount is read-only. Preserve the intended host permissions. |
 
 For guest remoting diagnostics, run this **in the guest terminal**:
@@ -425,7 +425,7 @@ These labels describe **observed scope**, not a guarantee of complete acceptance
 | Browser desktop and Super selector | Real isolated Linux Chromium on the Windows Docker host rendered the guest, unlocked it, opened the terminal, switched workspaces, and exercised persistence/release/reconnect. No physical Windows-key interception or full daily-development qualification is claimed. [Evidence](validation/browser-super-key.json). |
 | Clipboard | Authenticated WSS and actual Wayland clipboard tools round-tripped Unicode/multipart content and reconnect state. Browser permission/denial UI remains unverified. [Evidence](validation/backend-clipboard.json). |
 | Playback and microphone | Real guest/backend paths passed synthetic signal, concurrent duplex, stop/resume, and disconnect checks. Physical speakers, microphone, browser permissions, and capture-track release remain unverified. [Evidence](validation/backend-audio.json). |
-| Webcam | Device setup exists, but the latest probe fails at `initial_changing_frames` with unexpected/stale content. Frame clearing and physical camera behavior are **not qualified**. [Failure record](validation/backend-webcam.json). |
+| Webcam | Synthetic 1280×720 changing frames pass at the real `/dev/video10` consumer on initial connection, same-socket restart, and reconnect with different patterns. Stop/disconnect produce ongoing black frames after the 1000 ms privacy timeout. The lifecycle also passes after remoting restart, guest reboot, and actual interactive stock-driver migration. Physical devices and browser permissions/revocation remain **unqualified**. [Current probe](validation/backend-webcam.json), [restart](validation/backend-webcam-after-remoting-restart.json), [reboot](validation/backend-webcam-after-guest-reboot.json), [migration](validation/camera-upgrade.json). |
 | Sharing, persistence, and restore | Host-file round trip, read-only enforcement, recreation, offline volume restore, identity, and CA persistence have recorded Windows evidence. |
 | Updates and recovery | Native update/reboot and recovery transport have evidence. The GPU run also exercised actual noVNC browser framebuffer/input and return to the same normal desktop session. Browser-console lock/unlock, a kernel-changing update with media continuity and full browser-media reconnect remain unverified. |
 | Other hosts/browsers | Native Linux/GPU, macOS, Linux ARM64, Firefox/Safari compatibility, and another physical LAN client are not qualified. |

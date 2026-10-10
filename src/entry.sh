@@ -89,7 +89,7 @@ while (( stopping == 0 )); do
   if [[ $ended == "$worker_pid" ]]; then
     worker_pid=""
     if (( rc == 75 )); then
-      python3 /opt/omarchy/src/state.py status configure 'Applying staged guest settings with a graceful ACPI stop/start.'
+      python3 /opt/omarchy/src/state.py status configure 'Applying staged guest settings with a graceful ACPI stop/start.' reboot
       stop_runtime
       wait_runtime
       (( stopping != 0 )) && break

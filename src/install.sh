@@ -8,7 +8,7 @@ BOOT_INDEX=9
 if [[ ${OMARCHY_FRESH:-N} == Y ]]; then
   [[ $(python3 /opt/omarchy/src/state.py phase) == download ]] || exit 1
   python3 /opt/omarchy/src/config.py disk
-  python3 /opt/omarchy/src/state.py status download 'Downloading and verifying the pinned official installer.'
+  python3 /opt/omarchy/src/state.py status download 'Acquiring pinned installer media.' iso-download
   iso=/storage/omarchy/install/omarchy.iso
   if ! python3 /opt/omarchy/src/installer.py acquire; then
     python3 /opt/omarchy/src/state.py fail download
@@ -23,7 +23,7 @@ if [[ ${OMARCHY_FRESH:-N} == Y ]]; then
   BOOT="$iso"
   ARGUMENTS='-drive file=/run/omarchy/seed.iso,format=raw,if=none,readonly=on,id=omarchy-seed -device usb-storage,drive=omarchy-seed,id=omarchy-seed-device,removable=on'
   python3 /opt/omarchy/src/state.py transition install
-  python3 /opt/omarchy/src/state.py status install 'Installing official Omarchy; no console input is required.'
+  python3 /opt/omarchy/src/state.py status install 'Installing official Omarchy; no console input is required.' os-install
 else
   python3 /opt/omarchy/src/config.py disk
 fi

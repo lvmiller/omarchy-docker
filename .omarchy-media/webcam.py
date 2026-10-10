@@ -151,9 +151,10 @@ class _Uplink:
         _require(not self.receiver.is_alive(), "Receiver survived socket close")
 
 
-def _png_frames(data):
+def _png_frames(data, frames=None):
     position = 0
-    frames = []
+    if frames is None:
+        frames = []
     while position < len(data):
         if len(data) - position < 8:
             break  # timeout may cut only the final PNG
@@ -169,8 +170,7 @@ def _png_frames(data):
             position = end
             if chunk_type == b"IEND":
                 with Image.open(io.BytesIO(data[start:end])) as image:
-                    _require(image.size == (WIDTH, HEIGHT),
-                             f"Actual consumer image geometry is {image.size}, expected {(WIDTH, HEIGHT)}")
+                    dimensions = list(image.size)
                     image = image.convert("RGB")
                     means = []
                     for x, y in ((WIDTH // 4, HEIGHT // 4), (3 * WIDTH // 4, HEIGHT // 4),
@@ -182,7 +182,8 @@ def _png_frames(data):
                     label = nearest if errors[nearest] <= 25 else "unexpected"
                     if max(value for mean in means for value in mean) <= 25:
                         label = "black"
-                    frames.append({"pattern": label, "max_color_error": round(errors[nearest], 2),
+                    frames.append({"index": len(frames), "pattern": label, "dimensions": dimensions,
+                                   "max_color_error": round(errors[nearest], 2),
                                    "quadrant_rgb": [[round(v, 1) for v in mean] for mean in means]})
                 break
         else:
@@ -190,15 +191,16 @@ def _png_frames(data):
     return frames
 
 
-def _capture(ctx, label, seconds):
-    """Read the kernel node; report a measured idle deadline, not a guessed exit code."""
-    code = """import json,os,subprocess,sys
+def _capture(ctx, label, seconds, evidence):
+    """Retain decoded consumer samples and timestamps even when assertions fail."""
+    code = """import json,os,re,subprocess,sys,time
 env=dict(os.environ)
 env.pop('LD_PRELOAD',None)
-args=['ffmpeg','-nostdin','-hide_banner','-loglevel','error',
+args=['ffmpeg','-nostdin','-hide_banner','-loglevel','info',
       '-use_wallclock_as_timestamps','1','-f','v4l2','-i','/dev/video10',
-      '-t',sys.argv[1],'-an','-fps_mode','passthrough','-c:v','png',
+      '-t',sys.argv[1],'-an','-vf','showinfo','-fps_mode','passthrough','-c:v','png',
       '-threads','1','-compression_level','1','-f','image2pipe','pipe:1']
+started=time.monotonic()
 p=subprocess.Popen(args,stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env)
 deadline=False
 try:
@@ -213,30 +215,43 @@ try:
             p.kill()
             out,err=p.communicate(timeout=2)
     sys.stdout.buffer.write(out)
-    print('OMARCHY_CAPTURE_RESULT='+json.dumps({'exit':p.returncode,'deadline':deadline}),file=sys.stderr)
-    if not deadline and p.returncode:
-        sys.stderr.buffer.write(err)
-        raise SystemExit(1)
+    stamps=[float(value) for value in re.findall(rb'\\bn:\\s*\\d+\\s+pts:\\s*-?\\d+\\s+pts_time:([\\d.eE+-]+)',err)]
+    print('OMARCHY_CAPTURE_RESULT='+json.dumps({'exit':p.returncode,'deadline':deadline,
+          'elapsed_seconds':round(time.monotonic()-started,3),'frame_pts_seconds':stamps}),file=sys.stderr)
 finally:
     if p.poll() is None:
         p.kill()
         p.communicate(timeout=2)
 """
+    started = time.monotonic()
     process = ctx.spawn_guest("python3 -c " + shlex.quote(code) + " " + str(seconds))
     try:
         stdout, stderr = process.communicate(timeout=18)
-        _require(process.returncode == 0,
-                 f"Guest V4L2 recorder supervisor failed (exit {process.returncode}): " +
-                 stderr.decode("utf-8", "replace")[-1000:])
-        records = [line.split("=", 1)[1] for line in stderr.decode().splitlines()
+        (ctx.temp / f"webcam-{label}.pngstream").write_bytes(stdout)
+        evidence["capture_elapsed_seconds"] = round(time.monotonic() - started, 3)
+        evidence["supervisor_exit"] = process.returncode
+        frames = []
+        evidence["consumed_frames"] = frames
+        try:
+            _png_frames(stdout, frames)
+        finally:
+            evidence.update({"frames": len(frames),
+                             "pattern_counts": {str(k): v for k, v in Counter(f["pattern"] for f in frames).items()}})
+        records = [line.split("=", 1)[1] for line in stderr.decode("utf-8", "replace").splitlines()
                    if line.startswith("OMARCHY_CAPTURE_RESULT=")]
         _require(len(records) == 1, "Missing actual V4L2 reader deadline evidence")
         result = json.loads(records[0])
-        (ctx.temp / f"webcam-{label}.pngstream").write_bytes(stdout)
-        frames = _png_frames(stdout)
-        return frames, {"frames": len(frames), "recorder_exit": result["exit"],
-                        "reader_deadline_reached": result["deadline"], "reader_deadline_seconds": 8,
-                        "pattern_counts": {str(k): v for k, v in Counter(f["pattern"] for f in frames).items()}}
+        evidence.update({"recorder_exit": result["exit"],
+                         "reader_deadline_reached": result["deadline"], "reader_deadline_seconds": 8,
+                         "reader_elapsed_seconds": result["elapsed_seconds"],
+                         "frame_pts_seconds": result["frame_pts_seconds"]})
+        for index, frame in enumerate(frames):
+            if index < len(result["frame_pts_seconds"]):
+                frame["pts_seconds"] = result["frame_pts_seconds"][index]
+        _require(process.returncode == 0, f"Guest V4L2 recorder supervisor failed (exit {process.returncode})")
+        _require(all(frame["dimensions"] == [WIDTH, HEIGHT] for frame in frames),
+                 f"{label}: actual consumer geometry is not {WIDTH}x{HEIGHT}")
+        return frames
     finally:
         if process.poll() is None:
             process.terminate()
@@ -250,10 +265,19 @@ finally:
                 pipe.close()
 
 
-def _active(ctx, uplink, label, patterns):
+def _active(ctx, uplink, label, patterns, evidence):
+    # Let the kernel timeout expire without a reader. Fresh producer input must
+    # supersede that pending timeout before a newly attached consumer sees it.
+    idle_started = time.monotonic()
+    time.sleep(1.5)
+    evidence["idle_without_reader_seconds"] = round(time.monotonic() - idle_started, 3)
+    started = time.monotonic()
     uplink.start(patterns)
     time.sleep(1)
-    frames, evidence = _capture(ctx, label, 4)
+    evidence["sender_warmup_seconds"] = round(time.monotonic() - started, 3)
+    frames = _capture(ctx, label, 4, evidence)
+    evidence["uplink_frames_sent"] = uplink.sent
+    evidence["server_camera_controls"] = dict(uplink.controls)
     uplink.check()
     labels = [f["pattern"] for f in frames]
     _require(not evidence["reader_deadline_reached"] and evidence["recorder_exit"] == 0,
@@ -269,13 +293,17 @@ def _active(ctx, uplink, label, patterns):
     return evidence
 
 
-def _idle(ctx, label):
+def _idle(ctx, label, evidence):
+    started = time.monotonic()
     time.sleep(1.5)  # one-second production timeout plus bounded drain grace
-    frames, evidence = _capture(ctx, label, 2.5)
+    evidence["idle_grace_seconds"] = round(time.monotonic() - started, 3)
+    frames = _capture(ctx, label, 2.5, evidence)
     labels = [f["pattern"] for f in frames]
+    _require(not evidence["reader_deadline_reached"] and evidence["recorder_exit"] == 0,
+             f"{label}: idle V4L2 capture did not complete cleanly")
     _require(len(frames) >= 2, f"{label}: expected ongoing null frames after timeout")
     _require(all(value == "black" for value in labels),
-             f"{label}: camera retained image content after timeout: {labels}")
+             f"{label}: camera retained image content or produced non-black timeout frames: {labels}")
     evidence["observed_idle_behavior"] = "blank_black_frames"
     evidence["privacy_timeout_ms"] = 1000
     evidence["device_teardown_expected"] = False
@@ -305,27 +333,30 @@ def run(ctx):
         _require("BrowserWebcam" in device, "V4L2 consumer did not identify BrowserWebcam")
         (ctx.temp / "webcam-v4l2-all.txt").write_text(device, encoding="utf-8")
         evidence["kernel_device_identity"] = "BrowserWebcam"
+        pixel_format = re.search(r"Pixel Format\s*:\s*'([^']+)'", device)
+        evidence["kernel_pixel_format"] = pixel_format.group(1) if pixel_format else None
+        _require(evidence["kernel_pixel_format"] == "YU12", "Kernel camera is not pinned to I420/YU12")
         uplink.stop()
         stage = "initial_changing_frames"
-        evidence["stages"][stage] = _active(ctx, uplink, stage, (0, 1))
+        _active(ctx, uplink, stage, (0, 1), evidence["stages"].setdefault(stage, {}))
         stage = "explicit_sender_stop"
         uplink.stop(final_pattern=1)
         sent = uplink.sent
-        evidence["stages"][stage] = _idle(ctx, stage)
+        _idle(ctx, stage, evidence["stages"].setdefault(stage, {}))
         uplink.check()
         _require(uplink.sent == sent, "Explicitly stopped sender continued transmitting")
         evidence["stages"][stage]["socket_remained_open"] = True
         stage = "same_socket_restart"
-        evidence["stages"][stage] = _active(ctx, uplink, stage, (0, 1))
+        _active(ctx, uplink, stage, (0, 1), evidence["stages"].setdefault(stage, {}))
         stage = "disconnect"
         uplink.close()
-        evidence["stages"][stage] = _idle(ctx, stage)
+        _idle(ctx, stage, evidence["stages"].setdefault(stage, {}))
         evidence["stages"][stage]["uplink_frames_sent"] = uplink.sent
         evidence["stages"][stage]["server_camera_controls"] = dict(uplink.controls)
         uplink = None
         stage = "reconnect_new_patterns"
         uplink = _Uplink(ctx.ws(), packets)
-        evidence["stages"][stage] = _active(ctx, uplink, stage, (2, 3))
+        _active(ctx, uplink, stage, (2, 3), evidence["stages"].setdefault(stage, {}))
         evidence["stages"][stage]["previous_session_patterns_absent"] = True
         uplink.stop()
         uplink.check()

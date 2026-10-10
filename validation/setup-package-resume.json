@@ -1,0 +1,21 @@
+{
+  "scope": "Real configuration resume after the native package block completed, before later deliberate migration-fixture package changes",
+  "package_receipt_before": {
+    "sha256": "7d391ef3c1dd70bc5569a9f8db647910ed858ffd104639ad169fb71b6dbb3279",
+    "mtime_ns": 1791612441791663987
+  },
+  "package_receipt_after": {
+    "sha256": "7d391ef3c1dd70bc5569a9f8db647910ed858ffd104639ad169fb71b6dbb3279",
+    "mtime_ns": 1791612441791663987
+  },
+  "pacman_log_before": {
+    "sha256": "83db39bee510fccbb3539111eb21e9ecd92f6dd850988484719d2269b248c86d",
+    "mtime_ns": 1791612441569663987
+  },
+  "pacman_log_after": {
+    "sha256": "83db39bee510fccbb3539111eb21e9ecd92f6dd850988484719d2269b248c86d",
+    "mtime_ns": 1791612441569663987
+  },
+  "ready_after_controlled_reboot": true,
+  "no_repeated_package_transaction": true
+}

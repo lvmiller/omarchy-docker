@@ -14,7 +14,7 @@ import time
 from urllib.parse import urlsplit
 
 from state import (StateError, atomic_json, disk_present, promote_installer,
-                   read_state, restart_action, storage_claim, verify_installer)
+                   read_state, restart_action, status, storage_claim, verify_installer)
 
 REPAIR = ("Stop the service, then run: docker compose run --rm --no-deps "
           "--entrypoint python3 omarchy /opt/omarchy/src/installer.py repair")
@@ -125,7 +125,8 @@ def download(partial, url, *, ca_file=None, attempts=5, stall_seconds=60,
 
 
 def acquire(storage, manifest, *, cache=Path("/installer-cache"), ca_file=None,
-            attempts=5, stall_seconds=60, overall_seconds=14400, retry_delay=2):
+            attempts=5, stall_seconds=60, overall_seconds=14400, retry_delay=2,
+            report=None):
     """Acquire under the caller's storage claim; never authorize a disk or advance phase."""
     storage = Path(storage)
     iso = manifest_iso(manifest)
@@ -137,6 +138,8 @@ def acquire(storage, manifest, *, cache=Path("/installer-cache"), ca_file=None,
     for path in (final, partial, metadata):
         regular(path)
     if final.exists():
+        if report is not None:
+            report("download", "Verifying pinned installer media.", "iso-verification")
         try:
             verify_installer(final, iso["sha256"])
         except StateError:
@@ -156,6 +159,8 @@ def acquire(storage, manifest, *, cache=Path("/installer-cache"), ca_file=None,
     else:
         atomic_json(metadata, binding)
     if partial.exists():
+        if report is not None:
+            report("download", "Verifying pinned installer media.", "iso-verification")
         try:
             promote(partial, final, metadata, iso["sha256"])
             return final
@@ -165,6 +170,8 @@ def acquire(storage, manifest, *, cache=Path("/installer-cache"), ca_file=None,
     directory(cache)
     cached = cache / (iso["sha256"] + ".iso")
     if regular(cached):
+        if report is not None:
+            report("download", "Copying cached installer media.", "iso-download")
         # Never link/move the shared cache into writable instance storage. NOFOLLOW
         # and fstat also reject a changed cache entry at the open boundary.
         fd = os.open(cached, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -175,14 +182,20 @@ def acquire(storage, manifest, *, cache=Path("/installer-cache"), ca_file=None,
                 shutil.copyfileobj(source, target, length=1024 * 1024)
                 target.flush()
                 os.fsync(target.fileno())
+        if report is not None:
+            report("download", "Verifying pinned installer media.", "iso-verification")
         try:
             promote(partial, final, metadata, iso["sha256"])
         except StateError:
             raise StateError("Cached installer has the wrong SHA-256; cache was not changed. "
                              "Remove or replace that cache entry before retrying. " + REPAIR) from None
         return final
+    if report is not None:
+        report("download", "Downloading pinned installer media.", "iso-download")
     download(partial, iso["url"], ca_file=ca_file, attempts=attempts,
              stall_seconds=stall_seconds, overall_seconds=overall_seconds, retry_delay=retry_delay)
+    if report is not None:
+        report("download", "Verifying pinned installer media.", "iso-verification")
     try:
         promote(partial, final, metadata, iso["sha256"])
     except StateError:
@@ -226,7 +239,7 @@ def main():
     except (KeyError, ValueError, OSError):
         raise StateError("Acquisition requires the runtime's inherited storage claim.") from None
     manifest = json.loads(Path("/opt/omarchy/versions.json").read_text())
-    acquire(storage, manifest)
+    acquire(storage, manifest, report=status)
 
 
 if __name__ == "__main__":

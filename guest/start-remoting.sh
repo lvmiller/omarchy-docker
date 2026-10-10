@@ -15,5 +15,6 @@ exec selkies \
   --use-cpu=true --encoder=h264enc,jpeg --framerate=30,8-30 --enable-resize=false --second-screen=false \
   --audio-enabled=true --audio-device-name="$sink.monitor" \
   --microphone-enabled=true --webcam-enabled=true --webcam-device=/dev/video10 \
-  --webcam-width=1280 --webcam-height=720 --microphone-on-start=false --webcam-on-start=false \
+  --webcam-width=1280 --webcam-height=720 --webcam-pixel-format=I420 \
+  --microphone-on-start=false --webcam-on-start=false \
   --mac-cmd-as-ctrl=false --command-enabled=false --enable-sharing=false --printing-enabled=false

@@ -30,10 +30,11 @@ FROM qemux/qemu:7.50@sha256:e7f6fda52503a546fd649670ba46e4bc23dc6dcef275bc3fac48
 COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
 COPY versions.json /opt/omarchy/versions.json
 COPY patches/ /opt/omarchy/patches/
+COPY --chmod=755 tools/build_camera_package.py /opt/omarchy/build_camera_package.py
 RUN <<'BUILD'
 set -eu
 apt-get update
-apt-get install -y --no-install-recommends openssh-client openssl patch
+apt-get install -y --no-install-recommends ca-certificates curl jq openssh-client openssl patch python3 zstd
 apt-get clean
 rm -rf /var/lib/apt/lists/*
 patch --batch --fuzz=0 -d / -p1 < /opt/omarchy/patches/qemu-vnc-loopback.patch
@@ -43,6 +44,11 @@ url=$(jq -r .selkies.url /opt/omarchy/versions.json)
 sha=$(jq -r .selkies.sha256 /opt/omarchy/versions.json)
 curl --fail --location --proto '=https' --tlsv1.2 --connect-timeout 30 --max-time 900 "$url" -o /opt/omarchy/payload/selkies.pkg.tar.zst
 printf '%s  %s\n' "$sha" /opt/omarchy/payload/selkies.pkg.tar.zst | sha256sum --check --strict
+python3 /opt/omarchy/build_camera_package.py \
+  --versions /opt/omarchy/versions.json \
+  --patch /opt/omarchy/patches/v4l2loopback-camera-privacy.patch \
+  --output /opt/omarchy/payload/camera.pkg.tar.zst \
+  --manifest /opt/omarchy/payload/camera-manifest.json
 curl --fail --location https://raw.githubusercontent.com/qemus/qemu/v7.50/license.md -o /usr/share/licenses/omarchy-docker/qemu.txt
 curl --fail --location https://raw.githubusercontent.com/caddyserver/caddy/v2.11.7/LICENSE -o /usr/share/licenses/omarchy-docker/caddy.txt
 curl --fail --location https://raw.githubusercontent.com/selkies-project/selkies/2.0.0/LICENSE -o /usr/share/licenses/omarchy-docker/selkies.txt

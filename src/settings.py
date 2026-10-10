@@ -15,6 +15,16 @@ DEFAULTS = {"CPU_CORES": "4", "RAM_SIZE": "8G", "DISK_SIZE": "64G", "KVM": "N", 
             "TZ": "UTC", "KEYBOARD": "us", "RENDERNODE": "/dev/dri/renderD128",
             "GPU_BACKEND": "drm", "GPU_ADAPTER": ""}
 
+# Public bootstrap progress is deliberately finite; it must never become a
+# transport for command output, errors, or secret-bearing diagnostics.
+STATUS_STAGES = {
+    "download": frozenset({"iso-download", "iso-verification"}),
+    "install": frozenset({"os-install"}),
+    "configure": frozenset({"system-packages", "remoting-packages", "session-config", "reboot", "session-readiness"}),
+    "ready": frozenset({"ready"}),
+    "failed": frozenset(),
+}
+
 
 def secret_line(path, label="Password"):
     try:

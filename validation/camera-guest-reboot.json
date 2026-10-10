@@ -1,0 +1,8 @@
+{
+  "before_boot_id": "cd1fe018-cd75-46fe-aa65-d95de584eeba",
+  "after_boot_id": "f3a78330-0e78-4ea2-bcfe-61ababaa8109",
+  "module_version": "0.15.4-omarchy1",
+  "loaded_srcversion": "CB1FD13AF8CB805B4AF6E96",
+  "healthy_after_seconds": 30.57,
+  "method": "In-guest systemctl reboot; same Docker container; no reset or image replacement"
+}

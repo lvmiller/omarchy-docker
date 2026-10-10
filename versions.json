@@ -17,6 +17,16 @@
     "url": "https://github.com/selkies-project/selkies/releases/download/2.0.0/selkies-2.0.0-x86_64.pkg.tar.zst",
     "sha256": "39d195ac7acb2924f57cfa564aa97f2ede0d6a5f3c92720c1906142c824a8f74"
   },
+  "v4l2loopback": {
+    "version": "0.15.4",
+    "commit": "0f9ee86760b7f2bea174b7e3e7a1d38845da0ab4",
+    "url": "https://github.com/umlaeute/v4l2loopback/archive/0f9ee86760b7f2bea174b7e3e7a1d38845da0ab4.tar.gz",
+    "sha256": "de8a144146c3322bc1a882ecc60e6eec8a33e5aa4c46e07d8357e21547e1c11d",
+    "source_date_epoch": 1782309052,
+    "package_version": "0.15.4.omarchy1-1",
+    "dkms_version": "0.15.4.omarchy1",
+    "module_version": "0.15.4-omarchy1"
+  },
   "wsl_graphics": {
     "builder_image": "debian:trixie-slim@sha256:a29215f6a35e51e22adffa17f89e9d2ef06214e64a2bad10d765c46aea49f11f",
     "mesa": {

@@ -1,0 +1,17 @@
+{
+  "scope": "Actual interactive camera-upgrade.sh on an owned disposable guest, not a mocked installer",
+  "stock_package": "v4l2loopback-dkms 0.15.4-2",
+  "before_boot_id": "2a174b57-63bc-40f8-bd7c-708bb3974021",
+  "after_boot_id": "d7354eb1-6d6c-48b7-9041-c7274744d72d",
+  "loaded_module_version": "0.15.4-omarchy1",
+  "loaded_srcversion": "CB1FD13AF8CB805B4AF6E96",
+  "running_kernel": "7.2.5-3-omarchy",
+  "installed_package": "v4l2loopback-omarchy-dkms 0.15.4.omarchy1-1",
+  "guest_machine_id_unchanged": true,
+  "wrapper_exit_code": 0,
+  "sudo_password_prompt_exercised": true,
+  "terminal_echo_disabled": true,
+  "password_absent_from_output": true,
+  "writable_cwd_import_sentinels_not_executed": true,
+  "runtime_healthcheck_passed": true
+}

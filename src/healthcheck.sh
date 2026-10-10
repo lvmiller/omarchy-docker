@@ -6,5 +6,5 @@ set -euo pipefail
 source /run/omarchy/settings.sh
 source /opt/omarchy/src/ssh.sh
 # The bounded SSH check includes the stock session, not just a web-server process.
-timeout 15 ssh "${ssh_options[@]}" "$USERNAME@127.0.0.1" /usr/local/bin/omarchy-check-session
+timeout -k 2 15 ssh "${ssh_options[@]}" "$USERNAME@127.0.0.1" /usr/local/bin/omarchy-check-session </dev/null
 python3 /opt/omarchy/src/config.py desktop

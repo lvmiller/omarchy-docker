@@ -1,0 +1,102 @@
+--- a/v4l2loopback.c
++++ b/v4l2loopback.c
+@@ -86,7 +86,7 @@
+ #else
+ MODULE_VERSION("" __stringify(V4L2LOOPBACK_VERSION_MAJOR) "." __stringify(
+-	V4L2LOOPBACK_VERSION_MINOR) "." __stringify(V4L2LOOPBACK_VERSION_BUGFIX));
++	V4L2LOOPBACK_VERSION_MINOR) "." __stringify(V4L2LOOPBACK_VERSION_BUGFIX) "-omarchy1");
+ #endif
+ MODULE_LICENSE("GPL");
+ 
+ /*
+@@ -889,4 +889,5 @@
+ static void free_buffers(struct v4l2_loopback_device *dev);
+-static int allocate_timeout_buffer(struct v4l2_loopback_device *dev);
++static int allocate_timeout_buffer(struct v4l2_loopback_device *dev,
++				   const struct v4l2_pix_format *pix_format);
+ static void free_timeout_buffer(struct v4l2_loopback_device *dev);
+ static void check_timers(struct v4l2_loopback_device *dev);
+@@ -1158,6 +1159,6 @@
+ 	if ((dev->timeout_image && changed) ||
+ 	    (!dev->timeout_image && need_timeout_buffer(dev, token))) {
+-		result = allocate_timeout_buffer(dev);
++		result = allocate_timeout_buffer(dev, &f->fmt.pix);
+ 		if (result < 0)
+ 			goto exit_s_fmt_free;
+ 	}
+@@ -1399,4 +1400,5 @@
+ 			if (!has_no_owners(dev))
+-				result = allocate_timeout_buffer(dev);
++				result = allocate_timeout_buffer(dev,
++								 &dev->pix_format);
+ 			mutex_unlock(&dev->image_mutex);
+ 			if (result < 0) {
+@@ -1752,5 +1754,5 @@
+ 	if (!dev->timeout_image && need_timeout_buffer(dev, token)) {
+-		result = allocate_timeout_buffer(dev);
++		result = allocate_timeout_buffer(dev, &dev->pix_format);
+ 		if (result < 0)
+ 			goto exit_reqbufs_unlock;
+ 	}
+@@ -1836,6 +1838,8 @@
+ 		++dev->write_position;
+ 		dev->reread_count = 0;
++		/* Fresh input supersedes an unconsumed idle timeout. */
++		dev->timeout_happened = 0;
+ 		spin_unlock_bh(&dev->lock);
+ 	}
+ 	mutex_unlock(&dev->image_mutex);
+ 
+@@ -2625,25 +2629,44 @@
+-static int allocate_timeout_buffer(struct v4l2_loopback_device *dev)
++static int allocate_timeout_buffer(struct v4l2_loopback_device *dev,
++				   const struct v4l2_pix_format *pix_format)
+ {
+-	/* device's `buffer_size` and `buffers` must be initialised in
+-	 * allocate_buffers() */
++	/* S_FMT allocates before committing dev->pix_format. Always use the
++	 * negotiated format passed by the caller, including same-size changes.
++	 */
+ 
+ 	dprintk("allocate_timeout_buffer() size %ubytes\n", dev->buffer_size);
+ 	if (dev->buffer_size == 0)
+ 		return -EINVAL;
+ 
+ 	if (dev->timeout_image) {
+ 		if (dev->timeout_buffer.buffer.flags & V4L2_BUF_FLAG_MAPPED)
+ 			return -EBUSY;
+-		if (dev->buffer_size == dev->timeout_buffer_size)
++		if (dev->buffer_size == dev->timeout_buffer_size &&
++		    pix_format_eq(&dev->pix_format, pix_format, 0))
+ 			return 0;
+-		free_timeout_buffer(dev);
++		if (dev->buffer_size != dev->timeout_buffer_size)
++			free_timeout_buffer(dev);
+ 	}
+ 
+-	dev->timeout_image = vzalloc(dev->buffer_size);
+ 	if (!dev->timeout_image) {
+-		dev->timeout_buffer_size = 0;
+-		return -ENOMEM;
++		dev->timeout_image = vmalloc(dev->buffer_size);
++		if (!dev->timeout_image) {
++			dev->timeout_buffer_size = 0;
++			return -ENOMEM;
++		}
++	}
++	/* Omarchy pins native output to I420, including MJPEG uplinks.
++	 * Zero-filled chroma is green, not black. Fill every allocated byte.
++	 */
++	if (pix_format->pixelformat == V4L2_PIX_FMT_YUV420 &&
++	    pix_format->height && pix_format->bytesperline <=
++		    dev->buffer_size / pix_format->height) {
++		u32 y_size = pix_format->bytesperline * pix_format->height;
++		u8 black = pix_format->quantization == V4L2_QUANTIZATION_FULL_RANGE ? 0 : 16;
++		memset(dev->timeout_image, black, y_size);
++		memset(dev->timeout_image + y_size, 128, dev->buffer_size - y_size);
++	} else {
++		memset(dev->timeout_image, 0, dev->buffer_size);
+ 	}
+ 	dev->timeout_buffer_size = dev->buffer_size;
+ 	return 0;
+ }

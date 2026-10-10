@@ -10,7 +10,7 @@ from unittest.mock import patch
 import os
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from state import (StateError, initialize, promote_installer, read_state, record_failure,
-                   restart_action, storage_claim, transition)
+                   restart_action, status, storage_claim, transition)
 
 ISO = {"version": "4.0.4", "sha256": "a" * 64}
 
@@ -102,6 +102,27 @@ class InstallationStateTests(unittest.TestCase):
             with self.subTest(username=username, timezone=timezone, keyboard=keyboard):
                 with self.assertRaises(StateError):
                     initialize(self.storage, ISO, username, timezone, keyboard)
+
+    def test_public_status_stages_are_whitelisted_for_their_phase(self):
+        stages = {
+            "download": ("iso-download", "iso-verification"),
+            "install": ("os-install",),
+            "configure": ("system-packages", "remoting-packages", "session-config", "reboot",
+                          "session-readiness"),
+            "ready": ("ready",),
+        }
+        for phase, values in stages.items():
+            for stage in values:
+                with self.subTest(phase=phase, stage=stage), patch("state.atomic_json") as write:
+                    status(phase, "Progress update.", stage)
+                    self.assertEqual(write.call_args.args[1]["stage"], stage)
+
+    def test_public_status_rejects_unknown_or_mismatched_stage(self):
+        for phase, stage in (("download", "unknown"), ("download", "ready"),
+                             ("failed", "session-readiness")):
+            with self.subTest(phase=phase, stage=stage):
+                with self.assertRaises(StateError):
+                    status(phase, "Progress update.", stage)
 
     def test_state_cannot_skip_installation(self):
         self.initialize()

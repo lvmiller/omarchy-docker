@@ -9,6 +9,8 @@ from pathlib import Path
 import re
 import sys
 import tempfile
+from settings import STATUS_STAGES
+
 
 PHASES = ("download", "install", "configure", "ready")
 FIELDS = {"schema_version", "phase", "iso_version", "iso_sha256", "username", "error"}
@@ -188,10 +190,17 @@ def promote_installer(partial, final, digest):
     os.replace(partial, final)
 
 
-def status(phase, message):
+def status(phase, message, stage=None):
     if phase not in (*PHASES, "failed"):
         raise StateError("Invalid runtime phase.")
-    atomic_json("/run/omarchy/web/status.json", {"phase": phase, "message": message})
+    if not isinstance(message, str) or not message or "\n" in message or "\r" in message:
+        raise StateError("Invalid public status message.")
+    if stage is not None and (not isinstance(stage, str) or stage not in STATUS_STAGES[phase]):
+        raise StateError("Invalid runtime stage.")
+    value = {"phase": phase, "message": message}
+    if stage is not None:
+        value["stage"] = stage
+    atomic_json("/run/omarchy/web/status.json", value)
 
 
 def main():

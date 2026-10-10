@@ -1,0 +1,9 @@
+services:
+  omarchy:
+    volumes:
+      - type: bind
+        source: ${INSTALLER_CACHE_DIR:?Set INSTALLER_CACHE_DIR to the shared ISO cache directory}
+        target: /installer-cache
+        read_only: true
+        bind:
+          create_host_path: false

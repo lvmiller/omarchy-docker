@@ -221,6 +221,18 @@ docker compose -f compose.yml -f compose.kvm.yml up -d
 
 Preserve your actual file set, private overrides and project name. Repair takes the same exclusive storage claim and removes only `omarchy.iso`, its partial file and binding metadata. It preserves the checkpoint, installation identity and lock; it refuses any guest disk, later phase, symlinked artifact or running instance. It is not a reset or repair procedure for an installed guest.
 
+### Optional shared ISO cache
+
+For repeated installations, place the pinned official ISO in a pre-existing cache directory as `<iso.sha256 from versions.json>.iso`. Set `INSTALLER_CACHE_DIR` in `.env` to that directory's absolute, Docker-daemon-accessible path and append the cache overlay to the instance's normal Compose file set:
+
+```text
+docker compose -f compose.yml -f compose.kvm.yml -f compose.iso-cache.yml up -d
+```
+
+The directory is mounted **read-only** at `/installer-cache`; Compose will not create a missing host directory. A matching entry is copied into the instance's private installer area and SHA-256 verified before promotion. It is never hard-linked, moved, modified or automatically populated. A missing entry falls back to the pinned HTTPS download. A corrupt or nonregular entry fails explicitly rather than silently bypassing the cache; replace that entry before retrying, using the guarded repair above if necessary.
+
+Different instances may share this ISO-only directory. Never share their writable `/storage`, guest disks, checkpoints or identity directories.
+
 ## Configuration
 
 The committed [`.env.example`](.env.example) is the operator template. Never commit your populated `.env` or password files.

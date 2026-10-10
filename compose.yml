@@ -1,7 +1,6 @@
 services:
   omarchy:
-    image: omarchy-docker:local
-    build: .
+    image: ${OMARCHY_IMAGE:?Set OMARCHY_IMAGE to a published release image reference, or run setup init --build}
     # Read guest USERNAME from the file, not Windows' inherited login name.
     env_file:
       - path: .env

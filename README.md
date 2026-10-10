@@ -59,7 +59,7 @@ flowchart LR
 
 You need:
 
-- Git, a running Docker engine, and current Docker Compose v2 supporting [`env_file.format: raw`](https://docs.docker.com/reference/compose-file/services/#format).
+- Python 3.10+, a running Linux Docker daemon, and Docker Compose v2.30+; Git is needed only for the source-developer path. Private prerelease download requires a GitHub-authenticated client or browser/API access, and private images may require a separate registry login.
 - Enough Docker-visible memory for the configured guest **plus** container/host overhead. Defaults are 4 virtual CPUs, 8 GiB guest RAM, and a 64 GiB virtual disk; these are defaults, not a measured minimum host specification.
 - Disk space for the installer, growing guest disk, packages, and any backups. The qcow2 capacity is not preallocated host usage.
 - Network access to the pinned image/package/ISO sources and guest package repositories during installation.
@@ -79,160 +79,91 @@ See the [graphics design, measured comparisons and acceptance gates](REQUIREMENT
 
 ## Quick start
 
-These steps are for a **new checkout and new dedicated guest volume**. Do not overwrite an existing `.env`, replace an existing deployment's identity, or attach an unknown disk.
+These steps create a **new dedicated deployment**. Do not point them at an unknown disk, replace an existing `.env`, or change an existing deployment's identity. The normal path uses a private prerelease ZIP and immutable image references; source builds are an explicit developer alternative.
 
-### 1. Clone into a Docker-accessible directory
+### 1. Acquire and inspect a private prerelease
+
+When the operator has published a private prerelease, choose its tag deliberately. `v0.1.0-setup.1` is the planned first setup prerelease, not a claim that it is published.
 
 ```text
-git clone https://github.com/lvmiller/omarchy-docker.git
+VERSION=<chosen-private-prerelease-tag>
+gh auth login
+gh release download "$VERSION" --repo lvmiller/omarchy-docker --pattern "omarchy-docker-$VERSION.zip"
+unzip "omarchy-docker-$VERSION.zip" -d omarchy-docker
 cd omarchy-docker
-docker version
-docker compose version
 ```
 
-Use GitHub credentials with repository access if the repository is private. On Windows, prefer a local drive for bind-mounted files. A mapped SMB drive accepted the build context on the validation host but could not supply Docker bind mounts; a successful build does not prove mount access.
+GitHub authentication/download access and container-registry access are separate. Authenticate and pull the selected image reference independently when its registry requires it (for example, `docker login ghcr.io` followed by `docker pull <immutable-reference>`). Do not substitute a mutable `latest` tag. Before use, inspect `release.json`, verify its source revision, image digest references and dependency pins, then verify every release file listed in `SHA256SUMS`. The release ZIP contains only image-only Compose definitions: it does not silently build.
 
-### 2. Create local configuration and secret directories
+If GitHub CLI is not used, authenticate through the private GitHub release UI or API, download the same ZIP, and perform the same local integrity checks. Never put a GitHub token in `.env`, a Compose file, or shell history.
 
-**PowerShell:**
+### 2. Initialize the deployment safely
 
-```powershell
-Copy-Item .env.example .env
-New-Item -ItemType Directory -Path secrets, shared
-```
-
-Restrict the `secrets` directory with Windows ACLs to the intended owner and necessary system/administrator accounts. Unix permission commands are not a substitute for Windows ACLs.
-
-**POSIX shell:**
-
-```sh
-cp .env.example .env
-mkdir -p secrets shared
-chmod 700 secrets
-```
-
-Using a private editor, create these two files with **different, nonempty passwords**:
-
-| File | Used for |
-|---|---|
-| `secrets/web_password` | Browser HTTP Basic authentication at the gateway, desktop, and recovery console |
-| `secrets/guest_password` | Initial Linux account provisioning and the guest's login, lock screen, and sudo password |
-
-Save one UTF-8 line without a byte-order mark, containing **1–256 bytes** before its optional final LF or CRLF. The limit counts encoded bytes, not characters, and applies to both passwords so gateway, recovery-console and Linux-account hashing agree. Embedded line breaks, NUL and BOM are rejected; spaces and punctuation are preserved. Preflight identifies the invalid web or guest file before writing persistent storage. Do not put actual passwords in `.env`, commands, Git, screenshots, or issue reports. There are **no shipped default passwords**.
-
-On POSIX hosts, also restrict the files after creating them:
-
-```sh
-chmod 600 secrets/guest_password secrets/web_password
-```
-
-Edit `.env` and set `TLS_HOST` to the exact reachable DNS name or IP clients will use, without `https://`, a path, or a port. Review `USERNAME`, `TZ`, and `KEYBOARD` before the first installation; they become installation identity settings. The default guest name is `omarchy`, not the host account name.
-
-**Windows note:** set `USERNAME` explicitly in `.env`. The project uses a raw environment file to avoid inheriting Windows' ambient `USERNAME` as the guest identity. Do not surround values with shell-style quotes; raw values are passed literally.
-
-### 3. Build and select one launch profile
+`setup.py` persists the selected Compose files, project name and image references in `.env`. It creates only missing private inputs and never resets an existing instance. Supply a real, client-reachable TLS name/IP and select one profile:
 
 ```text
-docker build -t omarchy-docker:local .
+python setup.py init --profile kvm --tls-host desktop.example.test
+docker compose pull
+python setup.py doctor
+python setup.py up
 ```
 
-**Primary Windows/Linux x86-64 KVM profile:**
+`init` obtains the selected image references from `release.json` when present. Custom references use `--image <immutable-standard-reference>`; a custom WSL selection may use `--image <immutable-wsl-image-reference> --base-image <immutable-standard-image-reference>` (the base is required unless already persisted).
+
+Use `--project-name NAME` only for a new named deployment. `--compose-file PATH` appends a private override while retaining the managed selection. Existing private overrides already listed in `COMPOSE_FILE` are retained by `init`; its `COMPOSE_FILE`, `COMPOSE_PROJECT_NAME`, and `COMPOSE_PATH_SEPARATOR` persist the choice for subsequent plain `docker compose` commands. Do not hand-replace that file list or export conflicting Compose-selection variables; `doctor` warns when inherited selection differs.
+
+Initialization resolves the prospective Compose selection before writing `.env` or creating inputs. It preserves an existing top-level project name and private overrides, including overrides named `private/compose.yml`; shared and secret paths come from that resolved model, not unused defaults. Existing named shared volumes are supported. An unresolvable selection fails without silently falling back to a different deployment.
+
+For source development only, opt in to building:
 
 ```text
-docker compose -f compose.yml -f compose.kvm.yml config --quiet
-docker compose -f compose.yml -f compose.kvm.yml up -d
-docker compose -f compose.yml -f compose.kvm.yml logs --follow omarchy
+python setup.py init --profile kvm --tls-host desktop.example.test --build
+docker compose build --pull
+python setup.py doctor
+python setup.py up
 ```
 
-**Experimental portable profile:**
+`--build` is mutually exclusive with `--image`/`--base-image`, selects `compose.build.yml`, and chooses the explicit final or `wsl-gpu` target. Ordinary profiles have no implicit build. The profile choices are `tcg`, `kvm`, `gpu` (native Linux only), and `wsl-gpu` (Windows/WSL x86-64 only).
+
+`init` creates the selected guest and web secret files with protected, distinct random values only when missing; the defaults are `secrets/guest_password` and `secrets/web_password`. Existing values are not rotated. Keep them private, and if deliberately replacing either value, use a different nonempty UTF-8 value of 1–256 encoded bytes after one optional final LF/CRLF. Embedded newlines, NUL, BOM and invalid UTF-8 are rejected. After durable readiness the guest-secret contents are ignored; retain a regular mounted placeholder file. The web secret remains required and validated. The guest secret initializes the Linux login/lock/sudo password; the web secret protects the gateway. There are no shipped passwords. Do not put passwords in `.env`, commands, Git, screenshots, or reports. Selected bind directories must be Docker-accessible; on Windows, a local drive is safer than a mapped SMB drive. Generated-file ACLs use the actual Windows account SID, independently of the guest's `USERNAME`.
+
+`USERNAME`, `TZ`, and `KEYBOARD` are first-install identity settings. After initialization they are protected rather than adopted or reset. On Windows set `USERNAME` explicitly: ambient Windows `USERNAME` is not the guest account.
+
+### 3. Run the read-only preflight and installation-aware launch
+
+`doctor` requires Python 3.10+ and Docker Compose v2.30+. It is read-only: it does not create inputs or volumes, pull images, or run the VM entrypoint. It resolves the persisted model, validates settings/password-file contract and installed identity, checks daemon/Linux availability, exact published-port ownership, selected secret/shared mounts, and the KVM ioctl or graphics validator using only the service's actual device/library grants. Existing stopped storage is inspected read-only, including the ready-state guest-secret exception. Pull the selected image first: image-dependent checks fail actionably when it is unavailable. Reported daemon CPU/RAM and selected-storage free space are capacity observations, not workload-performance guarantees.
 
 ```text
-docker compose -f compose.yml config --quiet
-docker compose -f compose.yml up -d
+python setup.py doctor
+python setup.py up --no-wait
+python setup.py wait --timeout 14400
 ```
 
-This deliberately selects `KVM=N` and x86 guest CPU emulation. Do not use it to mask a failed KVM prerequisite on a primary host.
+`up` always uses `docker compose up --detach --no-build`; without `--no-wait` it includes the dedicated wait. Its `--timeout` is one monotonic budget covering image pull/recreation and readiness, not a short probe deadline. `wait` displays installation phase/substage transitions and succeeds only when persistent `ready` and runtime health agree. Public health failure during an already-ready guest's reboot remains transient until the deadline; download/configuration failure is reported immediately. A Docker `unhealthy` state while installation/configuration is in progress is not a reset instruction. An exited/dead container requires diagnostics and restart, never volume deletion.
 
-**Optional native Linux x86-64 GPU profile:**
+On empty storage, the managed installer downloads and SHA-256 verifies the pinned official ISO, installs it unattended, provisions packages, and performs a controlled reboot. Partial downloads resume only when their URL/version/digest binding matches; refused byte ranges trigger a clean restart. Complete corruption or incompatible binding fails closed. At most five attempts are made in the four-hour download budget.
 
-Set `RENDERNODE` in `.env` to the intended render device, then use:
+For a disk-free `download` checkpoint only, stop the instance and use the guarded repair command; it removes only installer media, partial bytes and binding metadata, refusing a disk, later phase, running instance, symlink, or reset:
 
 ```text
-docker compose -f compose.yml -f compose.kvm.yml -f compose.gpu.yml config --quiet
-docker compose -f compose.yml -f compose.kvm.yml -f compose.gpu.yml up -d
+docker compose stop omarchy
+docker compose run --rm --no-deps --entrypoint python3 omarchy /opt/omarchy/src/installer.py repair
+docker compose up -d
 ```
 
-This optional profile changes the guest graphics environment; remoting still uses software encoding. The ordinary KVM profile maps no `/dev/dri` device.
+An optional `compose.iso-cache.yml` overlay mounts an existing absolute `INSTALLER_CACHE_DIR` read-only. Name the immutable cache entry `<ISO SHA-256 from versions.json>.iso`. Cache entries are copied and verified into private storage; they are never created, modified, moved, or linked. A miss uses pinned HTTPS; a corrupt/nonregular cache entry fails explicitly. Different deployments may share this ISO-only cache, never writable storage, disks, checkpoints, or identities.
 
-**Opt-in Windows x86-64/WSL2 GPU profile:**
+### 4. Export and manually trust only the public CA
 
-Use a current Windows graphics driver and WSL2/Docker Desktop exposing `/dev/dxg`, usable KVM, and `/usr/lib/wsl/lib/libd3d12.so` plus `libdxcore.so` to the Docker daemon. Set `GPU_ADAPTER` in `.env` to an adapter-name substring; `Radeon` is the profile default and the tested hardware. Other adapters/drivers are not qualified.
+After the gateway starts:
 
 ```text
-docker build --target wsl-gpu --build-arg BUILD_JOBS=4 -t omarchy-docker:wsl-gpu .
-docker compose -f compose.yml -f compose.kvm.yml -f compose.wsl-gpu.yml config --quiet
-docker compose -f compose.yml -f compose.kvm.yml -f compose.wsl-gpu.yml up -d
+python setup.py ca-export --output omarchy-root.crt
 ```
 
-The optional build compiles pinned Mesa, virglrenderer and QEMU; the ordinary build does not. Lower `BUILD_JOBS` if build memory is constrained. The profile mounts the daemon-side `/usr/lib/wsl` read-only and maps `/dev/dxg`; it does not fabricate a `/dev/dri` node or require the NVIDIA container toolkit.
+The command exports only the persisted public root certificate, prints its SHA-256 fingerprint, refuses to replace a different certificate unless `--force` is used after comparison, and never installs trust. Compare the fingerprint, then manually import that public certificate into the intended client store (the Windows Trusted Root store, the Linux distribution CA store plus its update command, or the intended macOS System keychain). To remove trust, delete that fingerprint from the same store. Never export/distribute the CA private key, bypass a certificate warning, disable TLS validation, add a browser exception, or expose plain HTTP.
 
-**Existing deployment:** stop its current container first, preserve the project name/volume and identity, and append every existing private Compose override to the commands above. Explicit `-f` arguments replace the `.env`/`COMPOSE_FILE` file list; omitting a private override can select different secrets or shared paths. Never start two containers against one guest disk and never use `down -v` to switch profiles.
-
-Startup proves the selected hardware EGL renderer, shared contexts, VirGL capabilities, resource transfers and fences before starting QEMU. Missing devices/libraries, the standard image, a wrong adapter, or failed/software rendering produce an explicit failure, not silent CPU fallback. The implementation also fixes a Mesa D3D12 fence deadlock when cleanup allocates file descriptor zero; normal QEMU/guest shutdown is retained.
-
-**Rollback:** stop using the Windows GPU file set, then start the ordinary `compose.yml` + `compose.kvm.yml` set with the same project, storage and private overrides. This selects `omarchy-docker:local`, `GPU=N` and the default `GPU_BACKEND=drm`. The existing guest helper restores software-rendering settings; changing graphics mode can require a controlled guest reboot. GPU→software→GPU switching was exercised on the same disposable disk.
-
-**Keep the same Compose file set and project name for subsequent commands.** The remaining examples use the KVM file set; substitute your portable/GPU set if different. If you use `-p NAME`, repeat it consistently: changing the project name normally selects a different named volume. Do not launch several profiles against the same guest storage concurrently.
-
-### 4. Export and explicitly trust the public CA
-
-Once Caddy has started, export its public root certificate:
-
-```text
-docker compose -f compose.yml -f compose.kvm.yml cp omarchy:/storage/tls/caddy/pki/authorities/local/root.crt ./omarchy-root.crt
-```
-
-Manually import that certificate into the intended client's trusted root store. Use your operating system/browser's certificate-management procedure; some browsers have a separate trust store. Verify that it is the certificate exported from your own instance before granting trust. Never distribute the CA private key.
-
-Then open `https://<TLS_HOST>:<HTTPS_PORT>/` using the values in `.env` (port `8006` by default), and sign in with `WEB_USERNAME` and the contents of `secrets/web_password`. For IPv6, keep `TLS_HOST` unbracketed in `.env` (for example, `TLS_HOST=fd00::1`) but bracket the address in the browser URL: `https://[fd00::1]:8006/`. IPv6 URL canonicalization is tested; a real IPv6 LAN client remains unverified.
-
-Do **not** bypass a certificate warning, disable TLS checks, or expose the service over plain HTTP to obtain browser media access. Clipboard, microphone, and camera APIs remain subject to browser secure-context and permission requirements. Backend protocol probes can trust the exported CA directly without changing a browser's trust store; that is not a bypass of browser security.
-
-### 5. Wait for installation and open the desktop
-
-On empty managed storage, startup downloads and verifies the official ISO, performs unattended installation, removes installation media, provisions remoting, and performs a controlled guest restart. The page reports `download`, `install`, `configure`, and eventually `ready`; failures include a sanitized reason.
-
-- **Open desktop** becomes available when the live guest is ready.
-- **Boot / recovery console** is available during installation and recovery. Do not manually drive the installer during the automatic installation path.
-- Initial installation can take time and needs network/package access. A running web page or container is not sufficient proof of guest readiness. Docker may report unhealthy while initial installation has not reached `ready`; inspect the reported phase rather than resetting storage.
-- `Ctrl+C` stops `logs --follow`; it does not stop the detached container.
-
-## Installer downloads and recovery
-
-Interrupted downloads retain a partial file bound to the exact manifest URL, ISO version and SHA-256. Restarting resumes matching bytes; a server that refuses byte ranges triggers an explicit clean restart rather than unchecked appending. Only a complete SHA-256 match can promote media for installation. Transfers allow at most five attempts within a four-hour download deadline, with bounded connection and low-speed timeouts and HTTPS-only redirects.
-
-A corrupt final ISO or mismatched partial binding fails closed; restart does not silently delete it. For a **disk-free `download` checkpoint only**, stop the instance and explicitly remove the known installer artifacts:
-
-```text
-docker compose -f compose.yml -f compose.kvm.yml stop omarchy
-docker compose -f compose.yml -f compose.kvm.yml run --rm --no-deps --entrypoint python3 omarchy /opt/omarchy/src/installer.py repair
-docker compose -f compose.yml -f compose.kvm.yml up -d
-```
-
-Preserve your actual file set, private overrides and project name. Repair takes the same exclusive storage claim and removes only `omarchy.iso`, its partial file and binding metadata. It preserves the checkpoint, installation identity and lock; it refuses any guest disk, later phase, symlinked artifact or running instance. It is not a reset or repair procedure for an installed guest.
-
-### Optional shared ISO cache
-
-For repeated installations, place the pinned official ISO in a pre-existing cache directory as `<iso.sha256 from versions.json>.iso`. Set `INSTALLER_CACHE_DIR` in `.env` to that directory's absolute, Docker-daemon-accessible path and append the cache overlay to the instance's normal Compose file set:
-
-```text
-docker compose -f compose.yml -f compose.kvm.yml -f compose.iso-cache.yml up -d
-```
-
-The directory is mounted **read-only** at `/installer-cache`; Compose will not create a missing host directory. A matching entry is copied into the instance's private installer area and SHA-256 verified before promotion. It is never hard-linked, moved, modified or automatically populated. A missing entry falls back to the pinned HTTPS download. A corrupt or nonregular entry fails explicitly rather than silently bypassing the cache; replace that entry before retrying, using the guarded repair above if necessary.
-
-Different instances may share this ISO-only directory. Never share their writable `/storage`, guest disks, checkpoints or identity directories.
-
+Open `https://<TLS_HOST>:<HTTPS_PORT>/` and authenticate with `WEB_USERNAME` and `secrets/web_password`. For IPv6, leave `TLS_HOST` unbracketed in `.env` and bracket it only in the browser URL. Browser media still requires a trusted secure context and explicit browser permission; backend protocol checks are not browser/device qualification.
 ## Configuration
 
 The committed [`.env.example`](.env.example) is the operator template. Never commit your populated `.env` or password files.
@@ -297,40 +228,24 @@ Ordinary Docker workloads run against the **guest's** Docker daemon. The guest u
 
 ## Lifecycle, updates, and credentials
 
-The following commands use the KVM profile. Preserve your actual profile, project name, local overrides, and storage volume.
-
-### Inspect or stop the instance
+After `init`, use plain Compose: the persisted `COMPOSE_FILE`, `COMPOSE_PROJECT_NAME`, and `COMPOSE_PATH_SEPARATOR` select the profile, private overrides, and volume.
 
 ```text
-docker compose -f compose.yml -f compose.kvm.yml ps
-docker compose -f compose.yml -f compose.kvm.yml logs --tail 100 omarchy
-docker compose -f compose.yml -f compose.kvm.yml exec omarchy cat /run/omarchy/web/status.json
-docker compose -f compose.yml -f compose.kvm.yml stop
+docker compose ps
+docker compose logs --tail 100 omarchy
+docker compose exec omarchy cat /run/omarchy/web/status.json
+docker compose stop
+docker compose up -d
+docker compose down                         # deliberately no -v
 ```
 
-The last command intentionally stops the instance. Startup again uses `up -d`. The service has a two-minute stop grace period and `restart: unless-stopped`; use Compose `stop` when you want it to remain off, rather than relying on guest poweroff.
+`stop` intentionally leaves the instance off despite `restart: unless-stopped`. `down` without `-v` removes only the container; never use `down -v`, volume pruning, or a second concurrently running profile against the same storage. Explicit `-f` options replace the persisted file list, so use them only when repeating the complete managed **and** private override list; they are not a shortcut for switching profiles.
 
-To remove the container while retaining its guest volume:
+### Update the selected release image
 
-```text
-docker compose -f compose.yml -f compose.kvm.yml down
-```
+Save guest work, acquire and verify the next private ZIP as in the quick start, authenticate/pull its immutable image reference separately, then rerun `init` with the same project/profile and selected image reference. It preserves the persistent deployment and private inputs. Recreate with `docker compose up -d --force-recreate`; this restarts the VM but neither reinstalls nor rolls back the guest. A normal release definition has no build fallback. Source developers may instead select `--build` explicitly.
 
-**Do not add `-v` unless you deliberately intend to destroy the guest's persistent volume.** Do not use volume pruning as a repair procedure.
-
-### Update the container code
-
-Save work in the guest first; recreating the container restarts the VM and closes running applications.
-
-```text
-git pull --ff-only
-docker compose -f compose.yml -f compose.kvm.yml build
-docker compose -f compose.yml -f compose.kvm.yml up -d --force-recreate
-```
-
-Keep the same project/volume. Container updates do not reinstall or roll back the guest. Browser keyboard assets and runtime web credentials are reconciled on existing guests. Refresh the browser after an update.
-
-### Update Omarchy itself
+### Update Omarchy and the virtual camera
 
 Run the supported updater **inside the guest terminal**:
 
@@ -338,20 +253,26 @@ Run the supported updater **inside the guest terminal**:
 omarchy update
 ```
 
-Follow its snapshot/reboot guidance. Do not substitute a bare package-manager upgrade or disable safeguards. Matching headers and DKMS are installed for the virtual camera, but post-kernel-upgrade remoting/media continuity remains a release gate. If health fails after an update, preserve the disk and diagnose through recovery rather than reinitializing storage.
+Follow its snapshot/reboot guidance; do not substitute a bare package-manager upgrade or disable safeguards. The camera uses the pinned custom `v4l2loopback-omarchy-dkms` package (version `0.15.4.omarchy1-1`) built from pinned upstream source with the privacy timeout (1000 ms) and I420-black patch. Its module is owned by the guest package/DKMS flow, not by the host or a browser.
+
+Provisioning deletes any stale receipt before the complete package block, then writes its root-owned receipt only after the supported Omarchy package update, headers/utilities, pinned Selkies package, custom camera archive, package versions, manifest/archive hashes, and selected-kernel `modinfo` all agree. The staged boot ID makes a different observed boot mandatory before provisioning can complete; it is a safety boundary, not a startup-speed measurement.
+
+
+Fresh installation provisions the package and performs the required observed controlled reboot. An older already-ready guest must be migrated interactively, with the guest user's explicit `sudo`, by running:
+
+```text
+docker compose exec -it omarchy /opt/omarchy/src/camera-upgrade.sh
+```
+
+The migration verifies its package and helper into a root-owned staging directory, runs privileged Python in isolated mode, and never unloads an active camera. It does not read password files or store credentials. After requesting a reboot it waits up to 600 seconds for a different boot ID, the selected installed kernel and matching loaded/on-disk module, and the actual runtime healthcheck; an SSH disconnect alone is not success. A matching installation is a no-op. The actual stock-driver migration, hidden sudo prompt, unchanged guest identity, recovery, and subsequent webcam probe passed on a disposable guest. Physical devices and browser permission/revocation behavior remain separate gates.
 
 ### Rotate web credentials or change the public URL
 
-1. Privately update `secrets/web_password` and, if needed, `WEB_USERNAME`, `TLS_HOST`, or `HTTPS_PORT` in `.env`.
-2. Save guest work, then recreate with your selected Compose file set:
+1. Privately replace `secrets/web_password` and, if needed, edit `WEB_USERNAME`, `TLS_HOST`, or `HTTPS_PORT` in `.env`.
+2. Save guest work, then run `docker compose up -d --force-recreate`.
+3. Open the exact new URL and authenticate with the new web credentials. Update DNS/firewall configuration as needed; browsers may require a fresh authenticated session.
 
-   ```text
-   docker compose -f compose.yml -f compose.kvm.yml up -d --force-recreate
-   ```
-
-3. Open the exact new URL and authenticate with the new web credentials. Update client DNS/firewall configuration if necessary. Browsers may cache old HTTP-auth credentials; close the authenticated session or use a fresh browser session if the old login keeps being retried.
-
-On a ready installation, web credential reconciliation does not require the Linux password and does not change it. The shipped Compose definition still requires the `secrets/guest_password` mount source to exist; it may be empty after durable readiness. Changing that file later does **not** rotate the installed Linux password; use the guest's normal password-management tools for that.
+On a durable ready installation, web credential reconciliation does not read or change the Linux password. The `secrets/guest_password` mount source must still exist but may be an empty file; changing it does not rotate the installed Linux password. Use the guest's normal password-management tools for that.
 
 ## Persistence and backup
 
@@ -402,7 +323,7 @@ Use the [complete PowerShell/POSIX backup and restore procedures](REQUIREMENTS.m
 | Container is running but desktop is unavailable | Read the launch-page phase, `/run/omarchy/web/status.json`, and service logs. Readiness requires the real guest/session/remoting checks, not merely an HTTP server. |
 | Unknown disk, changed identity, or storage lock error | Stop and verify project name, mounted storage, original identity settings, and other running instances. Do not delete checkpoints, disks, or locks to bypass the safeguard. |
 | Installation was interrupted | Restart to retry the recorded phase. If it reports a preserved-disk recovery error, use the console and diagnostics; restart is not permission to reformat. |
-| Clipboard/audio/microphone/camera fails | Check secure context, browser permissions, desktop toggles, and the qualification table. Older ready guests need `docker compose exec -it omarchy /opt/omarchy/src/camera-upgrade.sh`; the verified backend does not establish physical browser-device or permission behavior. |
+| Clipboard/audio/microphone/camera fails | Check secure context, browser permissions, desktop toggles, and the qualification table. Older ready guests need the explicit camera migration above; the verified backend does not establish physical browser-device or permission behavior. |
 | `~/Shared` cannot be written | Check the host directory, its ownership/ACLs, and whether the bind mount is read-only. Preserve the intended host permissions. |
 
 For guest remoting diagnostics, run this **in the guest terminal**:
@@ -473,7 +394,7 @@ Use `--case audio` for playback/microphone or `--case webcam` for the virtual ca
 
 ### Native and multi-platform builds
 
-Normal local builds use the host's native container architecture. For an OCI archive containing both supported image architectures, see the [isolated Buildx export procedure](REQUIREMENTS.md#multi-architecture-delivery). No registry publication or cloud/self-hosted CI is configured by this repository.
+Normal source-developer builds use the host's native container architecture. Private prerelease operators instead pull the selected immutable image reference. For an OCI archive containing both supported image architectures, see the [isolated Buildx export procedure](REQUIREMENTS.md#multi-architecture-delivery); an artifact build is not runtime qualification.
 
 Keep behavioral changes accompanied by relevant tests and observed smoke evidence. Preserve installation/storage safeguards and the stock desktop; do not substitute a different desktop, weaken TLS, or mark unexercised acceptance scenarios as passed.
 

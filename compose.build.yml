@@ -1,0 +1,5 @@
+services:
+  omarchy:
+    build:
+      context: .
+      target: ${OMARCHY_BUILD_TARGET:-final}

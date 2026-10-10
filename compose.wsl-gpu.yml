@@ -1,10 +1,7 @@
 # Windows x86-64/WSL2 only; combine with compose.yml and compose.kvm.yml.
 services:
   omarchy:
-    image: omarchy-docker:wsl-gpu
-    build:
-      context: .
-      target: wsl-gpu
+    image: ${OMARCHY_WSL_GPU_IMAGE:?Set OMARCHY_WSL_GPU_IMAGE to a published WSL GPU image reference, or run setup init --build}
     environment:
       GPU: "Y"
       GPU_BACKEND: wsl-d3d12

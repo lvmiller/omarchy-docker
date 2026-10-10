@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "scope": "final Windows setup and isolated Linux source gates",
+  "wsl_gpu_setup": {
+    "fixture": "isolated temporary project created solely from release required files and WSL profile Compose files; no repository .env or personal secrets copied",
+    "init": {
+      "profile": "wsl-gpu",
+      "image": "omarchy-docker:wsl-setup-review",
+      "base_image": "omarchy-docker:setup-review",
+      "tls_host": "127.0.0.1",
+      "project_name": "final-wsl-gpu-gate-20261010",
+      "returncode": 0
+    },
+    "doctor": {
+      "returncode": 0,
+      "ok": true,
+      "configured_graphics": {
+        "gpu": "Y",
+        "backend": "wsl-d3d12",
+        "adapter": "Radeon",
+        "device": {
+          "source": "/dev/dxg",
+          "target": "/dev/dxg",
+          "permissions": "rwm"
+        },
+        "wsl_libraries": {
+          "type": "bind",
+          "source": "/usr/lib/wsl",
+          "target": "/usr/lib/wsl",
+          "read_only": true,
+          "create_host_path": false
+        },
+        "result": "The actual doctor graphics validator completed successfully with the configured WSL device and read-only library mount. It emitted no graphics failure and selected no software fallback."
+      },
+      "diagnostics": [
+        "WARN: Selected storage free space could not be measured read-only.",
+        "INFO: Docker daemon capacity resolved (16 CPUs, 15141638144 bytes memory).",
+        "INFO: Resolved profile inspected (CPU 4, RAM 8G, disk 64G, KVM Y, GPU Y)."
+      ],
+      "limit": "This was a read-only host preflight and graphics-validator probe only; no guest or runtime VM was launched."
+    }
+  },
+  "windows_behavior_suites": {
+    "test_setup_host.py": {
+      "returncode": 0,
+      "tests": 15,
+      "skipped": 1,
+      "skip": "POSIX mode bits"
+    },
+    "test_setup_session.py": {
+      "returncode": 0,
+      "tests": 13,
+      "skipped": 0
+    },
+    "test_compose.py": {
+      "returncode": 0,
+      "tests": 2,
+      "skipped": 0
+    },
+    "test_release.py": {
+      "returncode": 0,
+      "tests": 15,
+      "skipped": 0
+    },
+    "tests/test_keyboard.cjs": {
+      "returncode": 0,
+      "tests": 6,
+      "skipped": 0
+    }
+  },
+  "linux_full_suite": {
+    "final_gate": {
+      "base_image": "debian:bookworm-slim",
+      "workspace": "safe container filesystem copied from a current source/test snapshot; no host bind mount and no Docker socket",
+      "dependencies": [
+        "python3-pil",
+        "python3-websocket",
+        "bash",
+        "jq",
+        "curl",
+        "ca-certificates"
+      ],
+      "returncode": 0,
+      "tests": 130,
+      "skipped": 17,
+      "skip_breakdown": [
+        "14 SetupHostTests: Docker Compose CLI is unavailable inside the socketless gate container.",
+        "2 ComposeProfileTests: Docker Compose is not installed inside the gate container.",
+        "1 ExtractedReleaseComposeTests case: Docker Compose is not installed inside the gate container."
+      ],
+      "media_coverage": "Pillow and websocket-client were installed; camera/media tests were executed rather than skipped."
+    },
+    "underprovisioned_attempt_preserved": {
+      "returncode": 1,
+      "reason": "The first disposable Debian gate omitted curl. 13 installer assertions consequently failed before making an HTTP request: six errors reported `Cannot run curl for installer acquisition; partial preserved.`, and seven assertions expected transfer-specific errors but received that missing-curl error.",
+      "affected_tests": [
+        "test_https_cache_miss_promotes_only_verified_bytes",
+        "test_ignored_range_restarts_without_appending",
+        "test_interrupted_transfer_resumes_at_received_length",
+        "test_missing_cache_directory_falls_back_to_https",
+        "test_refused_range_restarts_without_appending",
+        "test_transient_http_is_retried_but_404_is_not",
+        "test_corrupt_download_stops_before_promotion",
+        "test_explicit_trust_required",
+        "test_https_cannot_redirect_to_plain_http",
+        "test_interrupted_run_preserves_bound_partial_for_next_run",
+        "test_overall_deadline_bounds_stalled_transfer",
+        "test_retry_count_is_bounded",
+        "test_stall_timeout_is_bounded_without_retry_all_errors"
+      ],
+      "resolution": "A newly created disposable gate added curl and the final full suite passed without test changes."
+    }
+  }
+}

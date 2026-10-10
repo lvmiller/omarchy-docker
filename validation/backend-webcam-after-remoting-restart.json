@@ -17,7 +17,7 @@
       "initial_changing_frames": {
         "idle_without_reader_seconds": 1.5,
         "sender_warmup_seconds": 1.001,
-        "capture_elapsed_seconds": 4.654,
+        "capture_elapsed_seconds": 4.657,
         "supervisor_exit": 0,
         "consumed_frames": [
           {
@@ -82,7 +82,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 0.083092
+            "pts_seconds": 0.093602
           },
           {
             "index": 2,
@@ -114,7 +114,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 0.21559
+            "pts_seconds": 0.215633
           },
           {
             "index": 3,
@@ -146,7 +146,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 0.338418
+            "pts_seconds": 0.358412
           },
           {
             "index": 4,
@@ -178,7 +178,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 0.481302
+            "pts_seconds": 0.480809
           },
           {
             "index": 5,
@@ -210,7 +210,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 0.603359
+            "pts_seconds": 0.623812
           },
           {
             "index": 6,
@@ -242,7 +242,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 0.746045
+            "pts_seconds": 0.766532
           },
           {
             "index": 7,
@@ -274,7 +274,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 0.878401
+            "pts_seconds": 0.909476
           },
           {
             "index": 8,
@@ -306,7 +306,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 1.021281
+            "pts_seconds": 1.042453
           },
           {
             "index": 9,
@@ -338,7 +338,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 1.14353
+            "pts_seconds": 1.174673
           },
           {
             "index": 10,
@@ -370,7 +370,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 1.286095
+            "pts_seconds": 1.29702
           },
           {
             "index": 11,
@@ -402,7 +402,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 1.429273
+            "pts_seconds": 1.419312
           },
           {
             "index": 12,
@@ -434,7 +434,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 1.562084
+            "pts_seconds": 1.552042
           },
           {
             "index": 13,
@@ -466,7 +466,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 1.694698
+            "pts_seconds": 1.684827
           },
           {
             "index": 14,
@@ -498,7 +498,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 1.817044
+            "pts_seconds": 1.82758
           },
           {
             "index": 15,
@@ -530,7 +530,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 1.959647
+            "pts_seconds": 1.971021
           },
           {
             "index": 16,
@@ -562,7 +562,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 2.092223
+            "pts_seconds": 2.093401
           },
           {
             "index": 17,
@@ -594,7 +594,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 2.235013
+            "pts_seconds": 2.236164
           },
           {
             "index": 18,
@@ -626,7 +626,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 2.357414
+            "pts_seconds": 2.358479
           },
           {
             "index": 19,
@@ -658,7 +658,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 2.500273
+            "pts_seconds": 2.501244
           },
           {
             "index": 20,
@@ -690,7 +690,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 2.622636
+            "pts_seconds": 2.623581
           },
           {
             "index": 21,
@@ -722,7 +722,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 2.765546
+            "pts_seconds": 2.76646
           },
           {
             "index": 22,
@@ -754,7 +754,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 2.888008
+            "pts_seconds": 2.888811
           },
           {
             "index": 23,
@@ -786,7 +786,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 3.01047
+            "pts_seconds": 3.03143
           },
           {
             "index": 24,
@@ -818,7 +818,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 3.153449
+            "pts_seconds": 3.163974
           },
           {
             "index": 25,
@@ -850,7 +850,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 3.275926
+            "pts_seconds": 3.296557
           },
           {
             "index": 26,
@@ -882,7 +882,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 3.418798
+            "pts_seconds": 3.429274
           },
           {
             "index": 27,
@@ -914,7 +914,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 3.56195
+            "pts_seconds": 3.562252
           },
           {
             "index": 28,
@@ -946,7 +946,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 3.684408
+            "pts_seconds": 3.695153
           },
           {
             "index": 29,
@@ -978,7 +978,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 3.816765
+            "pts_seconds": 3.838312
           },
           {
             "index": 30,
@@ -1010,7 +1010,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 3.949395
+            "pts_seconds": 3.961004
           }
         ],
         "frames": 31,
@@ -1021,40 +1021,40 @@
         "recorder_exit": 0,
         "reader_deadline_reached": false,
         "reader_deadline_seconds": 8,
-        "reader_elapsed_seconds": 4.29,
+        "reader_elapsed_seconds": 4.295,
         "frame_pts_seconds": [
           0.0,
-          0.083092,
-          0.21559,
-          0.338418,
-          0.481302,
-          0.603359,
-          0.746045,
-          0.878401,
-          1.021281,
-          1.14353,
-          1.286095,
-          1.429273,
-          1.562084,
-          1.694698,
-          1.817044,
-          1.959647,
-          2.092223,
-          2.235013,
-          2.357414,
-          2.500273,
-          2.622636,
-          2.765546,
-          2.888008,
-          3.01047,
-          3.153449,
-          3.275926,
-          3.418798,
-          3.56195,
-          3.684408,
-          3.816765,
-          3.949395,
-          4.09208
+          0.093602,
+          0.215633,
+          0.358412,
+          0.480809,
+          0.623812,
+          0.766532,
+          0.909476,
+          1.042453,
+          1.174673,
+          1.29702,
+          1.419312,
+          1.552042,
+          1.684827,
+          1.82758,
+          1.971021,
+          2.093401,
+          2.236164,
+          2.358479,
+          2.501244,
+          2.623581,
+          2.76646,
+          2.888811,
+          3.03143,
+          3.163974,
+          3.296557,
+          3.429274,
+          3.562252,
+          3.695153,
+          3.838312,
+          3.961004,
+          4.103971
         ],
         "uplink_frames_sent": 55,
         "server_camera_controls": {
@@ -1091,7 +1091,7 @@
       },
       "explicit_sender_stop": {
         "idle_grace_seconds": 1.5,
-        "capture_elapsed_seconds": 4.575,
+        "capture_elapsed_seconds": 4.553,
         "supervisor_exit": 0,
         "consumed_frames": [
           {
@@ -1156,7 +1156,7 @@
                 0.0
               ]
             ],
-            "pts_seconds": 0.094144
+            "pts_seconds": 0.053672
           },
           {
             "index": 2,
@@ -1188,7 +1188,7 @@
                 0.0
               ]
             ],
-            "pts_seconds": 1.11313
+            "pts_seconds": 1.073739
           },
           {
             "index": 3,
@@ -1220,7 +1220,7 @@
                 0.0
               ]
             ],
-            "pts_seconds": 2.14479
+            "pts_seconds": 2.102559
           }
         ],
         "frames": 4,
@@ -1230,13 +1230,13 @@
         "recorder_exit": 0,
         "reader_deadline_reached": false,
         "reader_deadline_seconds": 8,
-        "reader_elapsed_seconds": 4.247,
+        "reader_elapsed_seconds": 4.204,
         "frame_pts_seconds": [
           0.0,
-          0.094144,
-          1.11313,
-          2.14479,
-          3.166647
+          0.053672,
+          1.073739,
+          2.102559,
+          3.121813
         ],
         "observed_idle_behavior": "blank_black_frames",
         "privacy_timeout_ms": 1000,
@@ -1245,8 +1245,8 @@
       },
       "same_socket_restart": {
         "idle_without_reader_seconds": 1.5,
-        "sender_warmup_seconds": 1.001,
-        "capture_elapsed_seconds": 4.564,
+        "sender_warmup_seconds": 1.0,
+        "capture_elapsed_seconds": 4.583,
         "supervisor_exit": 0,
         "consumed_frames": [
           {
@@ -1311,7 +1311,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 0.032594
+            "pts_seconds": 0.114001
           },
           {
             "index": 2,
@@ -1343,7 +1343,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 0.175594
+            "pts_seconds": 0.236425
           },
           {
             "index": 3,
@@ -1375,7 +1375,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 0.297914
+            "pts_seconds": 0.358857
           },
           {
             "index": 4,
@@ -1407,7 +1407,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 0.44079
+            "pts_seconds": 0.4913
           },
           {
             "index": 5,
@@ -1439,7 +1439,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 0.583684
+            "pts_seconds": 0.623618
           },
           {
             "index": 6,
@@ -1471,7 +1471,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 0.716273
+            "pts_seconds": 0.755906
           },
           {
             "index": 7,
@@ -1503,7 +1503,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 0.859722
+            "pts_seconds": 0.898709
           },
           {
             "index": 8,
@@ -1535,7 +1535,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 1.002559
+            "pts_seconds": 1.021169
           },
           {
             "index": 9,
@@ -1567,7 +1567,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 1.125066
+            "pts_seconds": 1.163823
           },
           {
             "index": 10,
@@ -1599,7 +1599,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 1.267809
+            "pts_seconds": 1.296219
           },
           {
             "index": 11,
@@ -1631,7 +1631,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 1.410504
+            "pts_seconds": 1.438785
           },
           {
             "index": 12,
@@ -1663,7 +1663,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 1.53305
+            "pts_seconds": 1.581496
           },
           {
             "index": 13,
@@ -1695,7 +1695,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 1.666
+            "pts_seconds": 1.704116
           },
           {
             "index": 14,
@@ -1727,7 +1727,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 1.79844
+            "pts_seconds": 1.846528
           },
           {
             "index": 15,
@@ -1759,7 +1759,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 1.941089
+            "pts_seconds": 1.989219
           },
           {
             "index": 16,
@@ -1791,7 +1791,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 2.063579
+            "pts_seconds": 2.112064
           },
           {
             "index": 17,
@@ -1823,7 +1823,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 2.185981
+            "pts_seconds": 2.244827
           },
           {
             "index": 18,
@@ -1855,7 +1855,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 2.308486
+            "pts_seconds": 2.387792
           },
           {
             "index": 19,
@@ -1887,27 +1887,17 @@
                 20.0
               ]
             ],
-            "pts_seconds": 2.45097
+            "pts_seconds": 2.530552
           },
           {
             "index": 20,
-            "pattern": 1,
+            "pattern": 0,
             "dimensions": [
               1280,
               720
             ],
             "max_color_error": 2.0,
             "quadrant_rgb": [
-              [
-                20.0,
-                19.0,
-                233.0
-              ],
-              [
-                234.0,
-                218.0,
-                19.0
-              ],
               [
                 233.0,
                 18.0,
@@ -1917,9 +1907,19 @@
                 18.0,
                 219.0,
                 20.0
+              ],
+              [
+                20.0,
+                19.0,
+                233.0
+              ],
+              [
+                234.0,
+                218.0,
+                19.0
               ]
             ],
-            "pts_seconds": 2.593767
+            "pts_seconds": 2.673217
           },
           {
             "index": 21,
@@ -1951,7 +1951,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 2.72614
+            "pts_seconds": 2.805747
           },
           {
             "index": 22,
@@ -1983,7 +1983,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 2.858939
+            "pts_seconds": 2.948859
           },
           {
             "index": 23,
@@ -2015,7 +2015,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 2.981833
+            "pts_seconds": 3.08145
           },
           {
             "index": 24,
@@ -2047,7 +2047,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 3.104282
+            "pts_seconds": 3.214131
           },
           {
             "index": 25,
@@ -2079,7 +2079,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 3.236845
+            "pts_seconds": 3.356728
           },
           {
             "index": 26,
@@ -2111,7 +2111,7 @@
                 19.0
               ]
             ],
-            "pts_seconds": 3.37088
+            "pts_seconds": 3.489485
           },
           {
             "index": 27,
@@ -2143,27 +2143,17 @@
                 19.0
               ]
             ],
-            "pts_seconds": 3.503497
+            "pts_seconds": 3.622172
           },
           {
             "index": 28,
-            "pattern": 0,
+            "pattern": 1,
             "dimensions": [
               1280,
               720
             ],
             "max_color_error": 2.0,
             "quadrant_rgb": [
-              [
-                233.0,
-                18.0,
-                18.0
-              ],
-              [
-                18.0,
-                219.0,
-                20.0
-              ],
               [
                 20.0,
                 19.0,
@@ -2173,9 +2163,19 @@
                 234.0,
                 218.0,
                 19.0
+              ],
+              [
+                233.0,
+                18.0,
+                18.0
+              ],
+              [
+                18.0,
+                219.0,
+                20.0
               ]
             ],
-            "pts_seconds": 3.636423
+            "pts_seconds": 3.765453
           },
           {
             "index": 29,
@@ -2207,83 +2207,50 @@
                 20.0
               ]
             ],
-            "pts_seconds": 3.779292
-          },
-          {
-            "index": 30,
-            "pattern": 1,
-            "dimensions": [
-              1280,
-              720
-            ],
-            "max_color_error": 2.0,
-            "quadrant_rgb": [
-              [
-                20.0,
-                19.0,
-                233.0
-              ],
-              [
-                234.0,
-                218.0,
-                19.0
-              ],
-              [
-                233.0,
-                18.0,
-                18.0
-              ],
-              [
-                18.0,
-                219.0,
-                20.0
-              ]
-            ],
-            "pts_seconds": 3.91213
+            "pts_seconds": 3.90816
           }
         ],
-        "frames": 31,
+        "frames": 30,
         "pattern_counts": {
-          "1": 16,
+          "1": 15,
           "0": 15
         },
         "recorder_exit": 0,
         "reader_deadline_reached": false,
         "reader_deadline_seconds": 8,
-        "reader_elapsed_seconds": 4.221,
+        "reader_elapsed_seconds": 4.224,
         "frame_pts_seconds": [
           0.0,
-          0.032594,
-          0.175594,
-          0.297914,
-          0.44079,
-          0.583684,
-          0.716273,
-          0.859722,
-          1.002559,
-          1.125066,
-          1.267809,
-          1.410504,
-          1.53305,
-          1.666,
-          1.79844,
-          1.941089,
-          2.063579,
-          2.185981,
-          2.308486,
-          2.45097,
-          2.593767,
-          2.72614,
-          2.858939,
-          2.981833,
-          3.104282,
-          3.236845,
-          3.37088,
-          3.503497,
-          3.636423,
-          3.779292,
-          3.91213,
-          4.044844
+          0.114001,
+          0.236425,
+          0.358857,
+          0.4913,
+          0.623618,
+          0.755906,
+          0.898709,
+          1.021169,
+          1.163823,
+          1.296219,
+          1.438785,
+          1.581496,
+          1.704116,
+          1.846528,
+          1.989219,
+          2.112064,
+          2.244827,
+          2.387792,
+          2.530552,
+          2.673217,
+          2.805747,
+          2.948859,
+          3.08145,
+          3.214131,
+          3.356728,
+          3.489485,
+          3.622172,
+          3.765453,
+          3.90816,
+          4.030642
         ],
         "uplink_frames_sent": 107,
         "server_camera_controls": {
@@ -2320,7 +2287,7 @@
       },
       "disconnect": {
         "idle_grace_seconds": 1.5,
-        "capture_elapsed_seconds": 4.669,
+        "capture_elapsed_seconds": 4.679,
         "supervisor_exit": 0,
         "consumed_frames": [
           {
@@ -2385,7 +2352,7 @@
                 0.0
               ]
             ],
-            "pts_seconds": 0.184969
+            "pts_seconds": 0.195029
           },
           {
             "index": 2,
@@ -2417,7 +2384,7 @@
                 0.0
               ]
             ],
-            "pts_seconds": 1.203835
+            "pts_seconds": 1.214268
           },
           {
             "index": 3,
@@ -2449,7 +2416,7 @@
                 0.0
               ]
             ],
-            "pts_seconds": 2.234102
+            "pts_seconds": 2.243609
           }
         ],
         "frames": 4,
@@ -2459,13 +2426,13 @@
         "recorder_exit": 0,
         "reader_deadline_reached": false,
         "reader_deadline_seconds": 8,
-        "reader_elapsed_seconds": 4.327,
+        "reader_elapsed_seconds": 4.332,
         "frame_pts_seconds": [
           0.0,
-          0.184969,
-          1.203835,
-          2.234102,
-          3.254931
+          0.195029,
+          1.214268,
+          2.243609,
+          3.265495
         ],
         "observed_idle_behavior": "blank_black_frames",
         "privacy_timeout_ms": 1000,
@@ -2478,7 +2445,7 @@
       "reconnect_new_patterns": {
         "idle_without_reader_seconds": 1.5,
         "sender_warmup_seconds": 1.001,
-        "capture_elapsed_seconds": 4.571,
+        "capture_elapsed_seconds": 4.508,
         "supervisor_exit": 0,
         "consumed_frames": [
           {
@@ -2543,7 +2510,7 @@
                 220.0
               ]
             ],
-            "pts_seconds": 0.103172
+            "pts_seconds": 0.12404
           },
           {
             "index": 2,
@@ -2575,7 +2542,7 @@
                 220.0
               ]
             ],
-            "pts_seconds": 0.225069
+            "pts_seconds": 0.26672
           },
           {
             "index": 3,
@@ -2607,7 +2574,7 @@
                 220.0
               ]
             ],
-            "pts_seconds": 0.348542
+            "pts_seconds": 0.399266
           },
           {
             "index": 4,
@@ -2639,11 +2606,11 @@
                 220.0
               ]
             ],
-            "pts_seconds": 0.49177
+            "pts_seconds": 0.531825
           },
           {
             "index": 5,
-            "pattern": 3,
+            "pattern": 2,
             "dimensions": [
               1280,
               720
@@ -2651,14 +2618,9 @@
             "max_color_error": 2.0,
             "quadrant_rgb": [
               [
-                234.0,
-                109.0,
-                20.0
-              ],
-              [
-                224.0,
-                224.0,
-                224.0
+                19.0,
+                219.0,
+                220.0
               ],
               [
                 220.0,
@@ -2666,12 +2628,17 @@
                 218.0
               ],
               [
-                19.0,
-                219.0,
-                220.0
+                224.0,
+                224.0,
+                224.0
+              ],
+              [
+                234.0,
+                109.0,
+                20.0
               ]
             ],
-            "pts_seconds": 0.626047
+            "pts_seconds": 0.674457
           },
           {
             "index": 6,
@@ -2703,7 +2670,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 0.768916
+            "pts_seconds": 0.80647
           },
           {
             "index": 7,
@@ -2735,7 +2702,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 0.911834
+            "pts_seconds": 0.938856
           },
           {
             "index": 8,
@@ -2767,7 +2734,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 1.03459
+            "pts_seconds": 1.081758
           },
           {
             "index": 9,
@@ -2799,7 +2766,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 1.157009
+            "pts_seconds": 1.203937
           },
           {
             "index": 10,
@@ -2831,7 +2798,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 1.289675
+            "pts_seconds": 1.336361
           },
           {
             "index": 11,
@@ -2863,7 +2830,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 1.43324
+            "pts_seconds": 1.468757
           },
           {
             "index": 12,
@@ -2895,7 +2862,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 1.555777
+            "pts_seconds": 1.601303
           },
           {
             "index": 13,
@@ -2927,7 +2894,7 @@
                 220.0
               ]
             ],
-            "pts_seconds": 1.688309
+            "pts_seconds": 1.723452
           },
           {
             "index": 14,
@@ -2959,7 +2926,7 @@
                 220.0
               ]
             ],
-            "pts_seconds": 1.82071
+            "pts_seconds": 1.866228
           },
           {
             "index": 15,
@@ -2991,7 +2958,7 @@
                 220.0
               ]
             ],
-            "pts_seconds": 1.963636
+            "pts_seconds": 2.008914
           },
           {
             "index": 16,
@@ -3023,7 +2990,7 @@
                 220.0
               ]
             ],
-            "pts_seconds": 2.096446
+            "pts_seconds": 2.131168
           },
           {
             "index": 17,
@@ -3055,7 +3022,7 @@
                 220.0
               ]
             ],
-            "pts_seconds": 2.223656
+            "pts_seconds": 2.273953
           },
           {
             "index": 18,
@@ -3087,7 +3054,7 @@
                 220.0
               ]
             ],
-            "pts_seconds": 2.346075
+            "pts_seconds": 2.396265
           },
           {
             "index": 19,
@@ -3119,11 +3086,11 @@
                 220.0
               ]
             ],
-            "pts_seconds": 2.478696
+            "pts_seconds": 2.538982
           },
           {
             "index": 20,
-            "pattern": 3,
+            "pattern": 2,
             "dimensions": [
               1280,
               720
@@ -3131,14 +3098,9 @@
             "max_color_error": 2.0,
             "quadrant_rgb": [
               [
-                234.0,
-                109.0,
-                20.0
-              ],
-              [
-                224.0,
-                224.0,
-                224.0
+                19.0,
+                219.0,
+                220.0
               ],
               [
                 220.0,
@@ -3146,12 +3108,17 @@
                 218.0
               ],
               [
-                19.0,
-                219.0,
-                220.0
+                224.0,
+                224.0,
+                224.0
+              ],
+              [
+                234.0,
+                109.0,
+                20.0
               ]
             ],
-            "pts_seconds": 2.601304
+            "pts_seconds": 2.671494
           },
           {
             "index": 21,
@@ -3183,7 +3150,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 2.723945
+            "pts_seconds": 2.814041
           },
           {
             "index": 22,
@@ -3215,7 +3182,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 2.856582
+            "pts_seconds": 2.936482
           },
           {
             "index": 23,
@@ -3247,7 +3214,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 2.988994
+            "pts_seconds": 3.069065
           },
           {
             "index": 24,
@@ -3279,7 +3246,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 3.131683
+            "pts_seconds": 3.191323
           },
           {
             "index": 25,
@@ -3311,7 +3278,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 3.253947
+            "pts_seconds": 3.333894
           },
           {
             "index": 26,
@@ -3343,7 +3310,7 @@
                 20.0
               ]
             ],
-            "pts_seconds": 3.397412
+            "pts_seconds": 3.456063
           },
           {
             "index": 27,
@@ -3375,11 +3342,11 @@
                 20.0
               ]
             ],
-            "pts_seconds": 3.530027
+            "pts_seconds": 3.598885
           },
           {
             "index": 28,
-            "pattern": 2,
+            "pattern": 3,
             "dimensions": [
               1280,
               720
@@ -3387,14 +3354,9 @@
             "max_color_error": 2.0,
             "quadrant_rgb": [
               [
-                19.0,
-                219.0,
-                220.0
-              ],
-              [
-                220.0,
-                18.0,
-                218.0
+                234.0,
+                109.0,
+                20.0
               ],
               [
                 224.0,
@@ -3402,12 +3364,17 @@
                 224.0
               ],
               [
-                234.0,
-                109.0,
-                20.0
+                220.0,
+                18.0,
+                218.0
+              ],
+              [
+                19.0,
+                219.0,
+                220.0
               ]
             ],
-            "pts_seconds": 3.652571
+            "pts_seconds": 3.721342
           },
           {
             "index": 29,
@@ -3439,85 +3406,52 @@
                 220.0
               ]
             ],
-            "pts_seconds": 3.78508
-          },
-          {
-            "index": 30,
-            "pattern": 3,
-            "dimensions": [
-              1280,
-              720
-            ],
-            "max_color_error": 2.0,
-            "quadrant_rgb": [
-              [
-                234.0,
-                109.0,
-                20.0
-              ],
-              [
-                224.0,
-                224.0,
-                224.0
-              ],
-              [
-                220.0,
-                18.0,
-                218.0
-              ],
-              [
-                19.0,
-                219.0,
-                220.0
-              ]
-            ],
-            "pts_seconds": 3.917463
+            "pts_seconds": 3.864159
           }
         ],
-        "frames": 31,
+        "frames": 30,
         "pattern_counts": {
-          "3": 16,
-          "2": 15
+          "3": 14,
+          "2": 16
         },
         "recorder_exit": 0,
         "reader_deadline_reached": false,
         "reader_deadline_seconds": 8,
-        "reader_elapsed_seconds": 4.235,
+        "reader_elapsed_seconds": 4.16,
         "frame_pts_seconds": [
           0.0,
-          0.103172,
-          0.225069,
-          0.348542,
-          0.49177,
-          0.626047,
-          0.768916,
-          0.911834,
-          1.03459,
-          1.157009,
-          1.289675,
-          1.43324,
-          1.555777,
-          1.688309,
-          1.82071,
-          1.963636,
-          2.096446,
-          2.223656,
-          2.346075,
-          2.478696,
-          2.601304,
-          2.723945,
-          2.856582,
-          2.988994,
-          3.131683,
-          3.253947,
-          3.397412,
-          3.530027,
-          3.652571,
-          3.78508,
-          3.917463,
-          4.050144
+          0.12404,
+          0.26672,
+          0.399266,
+          0.531825,
+          0.674457,
+          0.80647,
+          0.938856,
+          1.081758,
+          1.203937,
+          1.336361,
+          1.468757,
+          1.601303,
+          1.723452,
+          1.866228,
+          2.008914,
+          2.131168,
+          2.273953,
+          2.396265,
+          2.538982,
+          2.671494,
+          2.814041,
+          2.936482,
+          3.069065,
+          3.191323,
+          3.333894,
+          3.456063,
+          3.598885,
+          3.721342,
+          3.864159,
+          3.98651
         ],
-        "uplink_frames_sent": 45,
+        "uplink_frames_sent": 44,
         "server_camera_controls": {},
         "transitions": 4,
         "dimensions": [

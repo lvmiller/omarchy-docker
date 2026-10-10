@@ -1,0 +1,17 @@
+{
+  "scope": "Existing owned disposable setup-cli fixture; matching camera migration no-op",
+  "camera_upgrade": {
+    "exit_code": 0,
+    "password_prompt_seen": true,
+    "terminal_echo_disabled": true,
+    "password_absent_from_output": true
+  },
+  "guest": {
+    "boot_id_before": "d7354eb1-6d6c-48b7-9041-c7274744d72d",
+    "boot_id_after": "d7354eb1-6d6c-48b7-9041-c7274744d72d",
+    "package": "v4l2loopback-omarchy-dkms 0.15.4.omarchy1-1",
+    "loaded_module_version": "0.15.4-omarchy1",
+    "native_package_log_matching_entries": 3
+  },
+  "result": "passed: matching-module migration did not reboot and did not add a camera package-log entry"
+}

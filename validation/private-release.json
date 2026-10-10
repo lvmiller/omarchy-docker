@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "version": "v0.1.0-setup.1",
+  "release_url": "https://github.com/lvmiller/omarchy-docker/releases/tag/v0.1.0-setup.1",
+  "workflow_url": "https://github.com/lvmiller/omarchy-docker/actions/runs/38033032502",
+  "source": {
+    "repository": "https://github.com/lvmiller/omarchy-docker",
+    "revision": "0d1cff7c4e59be7e73ceb661094b97130bd97b03"
+  },
+  "images": {
+    "standard": {
+      "digest": "sha256:c70fdfd081ae9446fe3234ac38492a49c4a866f142e97a2f8c4df89edd4a7b7c",
+      "platforms": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "reference": "ghcr.io/lvmiller/omarchy-docker@sha256:c70fdfd081ae9446fe3234ac38492a49c4a866f142e97a2f8c4df89edd4a7b7c",
+      "target": "final"
+    },
+    "wsl_gpu": {
+      "digest": "sha256:d50017da9364605aac5914ca62bffa52288aeb855168140214879ef22e5760b4",
+      "platforms": [
+        "linux/amd64"
+      ],
+      "reference": "ghcr.io/lvmiller/omarchy-docker-wsl-gpu@sha256:d50017da9364605aac5914ca62bffa52288aeb855168140214879ef22e5760b4",
+      "target": "wsl-gpu"
+    }
+  },
+  "visibility": {
+    "repository_and_packages": "private",
+    "verification": "GITHUB_TOKEN preflight and mandatory post-push check-private --require-packages passed in the published workflow"
+  },
+  "hosted_checks": {
+    "python": {
+      "tests": 130,
+      "passed": 130,
+      "skipped": 0
+    },
+    "node": {
+      "tests": 6,
+      "passed": 6,
+      "skipped": 0
+    },
+    "compose_and_dockerfile_checks": "passed"
+  },
+  "downloaded_assets": {
+    "sha256sums_verified": true,
+    "manifest_artifact_hashes_verified": true,
+    "zip_sha256": "6e2e09430427d96da14881d63113d766ebc5fffbe1d3e244bee18e0493191e5b",
+    "standalone_bundle_smokes": [
+      {
+        "profile": "kvm",
+        "init_exit_code": 0,
+        "resolved_image": "ghcr.io/lvmiller/omarchy-docker@sha256:c70fdfd081ae9446fe3234ac38492a49c4a866f142e97a2f8c4df89edd4a7b7c",
+        "no_build": true,
+        "distinct_generated_passwords": true,
+        "project_name": "published-bundle-kvm-20261010"
+      },
+      {
+        "profile": "wsl-gpu",
+        "init_exit_code": 0,
+        "resolved_image": "ghcr.io/lvmiller/omarchy-docker-wsl-gpu@sha256:d50017da9364605aac5914ca62bffa52288aeb855168140214879ef22e5760b4",
+        "no_build": true,
+        "distinct_generated_passwords": true,
+        "project_name": "published-bundle-wsl-gpu-20261010"
+      }
+    ]
+  },
+  "local_registry_access": {
+    "docker_pull": "unauthorized with existing host credentials",
+    "github_cli_packages_api": "HTTP 403: credential lacks read:packages",
+    "credentials_modified": false,
+    "limit": "Local guest runtime used a local build of the same source; the published registry image was not locally pulled or booted.",
+    "missing_image_doctor_exit_code": 1
+  },
+  "qualification": "Private prerelease, not production or cross-platform runtime qualification. ARM64 registry manifest verified; no native ARM64 guest host was exercised."
+}

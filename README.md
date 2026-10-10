@@ -75,7 +75,7 @@ The Windows path uses WSL's `/dev/dxg`, a private Debian-compatible Mesa D3D12/v
 
 The accelerated desktop sustained approximately 60 presentation submissions/s in an isolated 60 FPS workload. That is not full faster-desktop acceptance: latency, repeated balanced comparisons, physical Windows browsers/LAN, geometry and media gates still apply. **The shipped stream cap remains 30 FPS and encoding remains software x264.** The 60 FPS/1280×720 overrides were confined to a disposable guest clone; no personal guest disk or deployment configuration was changed.
 
-See the [graphics design, measured comparisons and acceptance gates](REQUIREMENTS.md#desktop-performance-and-windows-graphics-backend), [new GPU evidence](validation/windows-wsl-gpu.json), and [actual accelerated workload](validation/windows-wsl-gpu-workload.png). The [earlier software evaluation](validation/windows-graphics-evaluation.json) is retained separately. Both evaluations use isolated Linux Chromium on loopback, not a physical Windows browser or LAN client. Client-attachment geometry reconciliation and the existing webcam defect remain open.
+See the [graphics design, measured comparisons and acceptance gates](REQUIREMENTS.md#desktop-performance-and-windows-graphics-backend), [GPU evidence](validation/windows-wsl-gpu.json), and [actual accelerated workload](validation/windows-wsl-gpu-workload.png). The [earlier software evaluation](validation/windows-graphics-evaluation.json) is retained separately. Both evaluations use isolated Linux Chromium on loopback, not a physical Windows browser or LAN client. Client-attachment geometry reconciliation and full physical browser-media qualification remain open.
 
 ## Quick start
 
@@ -83,17 +83,17 @@ These steps create a **new dedicated deployment**. Do not point them at an unkno
 
 ### 1. Acquire and inspect a private prerelease
 
-When the operator has published a private prerelease, choose its tag deliberately. `v0.1.0-setup.1` is the planned first setup prerelease, not a claim that it is published.
+Private setup prereleases are available on the [releases page](https://github.com/lvmiller/omarchy-docker/releases). These are not stable/production qualification claims. Choose a tag deliberately and replace `CHOSEN_TAG` below with that exact tag:
 
 ```text
-VERSION=<chosen-private-prerelease-tag>
 gh auth login
-gh release download "$VERSION" --repo lvmiller/omarchy-docker --pattern "omarchy-docker-$VERSION.zip"
-unzip "omarchy-docker-$VERSION.zip" -d omarchy-docker
-cd omarchy-docker
+gh release list --repo lvmiller/omarchy-docker
+gh release download CHOSEN_TAG --repo lvmiller/omarchy-docker --pattern "omarchy-docker-*.zip"
 ```
 
-GitHub authentication/download access and container-registry access are separate. Authenticate and pull the selected image reference independently when its registry requires it (for example, `docker login ghcr.io` followed by `docker pull <immutable-reference>`). Do not substitute a mutable `latest` tag. Before use, inspect `release.json`, verify its source revision, image digest references and dependency pins, then verify every release file listed in `SHA256SUMS`. The release ZIP contains only image-only Compose definitions: it does not silently build.
+Extract the ZIP into a new dedicated directory using Windows Explorer/`Expand-Archive` or `unzip`, then run the remaining commands from that directory.
+
+GitHub repository authentication and GHCR access are separate. Run `docker login ghcr.io -u YOUR_GITHUB_LOGIN`; at its password prompt use a PAT (classic) with `read:packages` and access to the private package, including organization SSO authorization when required. Never place the token in command arguments or `.env`. After initialization, `docker compose pull` retrieves the selected immutable reference; do not substitute `latest`. Before use, inspect `release.json` for the source revision, image digests and dependency pins, then verify the files listed in `SHA256SUMS`. The ZIP contains image-only Compose definitions and does not silently build.
 
 If GitHub CLI is not used, authenticate through the private GitHub release UI or API, download the same ZIP, and perform the same local integrity checks. Never put a GitHub token in `.env`, a Compose file, or shell history.
 
@@ -341,7 +341,7 @@ These labels describe **observed scope**, not a guarantee of complete acceptance
 
 | Area | Evidence and remaining limit |
 |---|---|
-| Windows/KVM installation | Real KVM ioctl, unattended fresh install, stock software-rendered Hyprland, live remoting, and native guest Docker exercised. Does not qualify every Windows machine. |
+| Windows/KVM installation | The final helper-driven empty-storage install reached healthy `ready` through the observed package/configuration/reboot stages; synthetic webcam checks and public-CA export passed. Earlier stock Hyprland and native guest Docker checks remain recorded. Does not qualify every Windows machine. [Final setup evidence](validation/setup-fresh-install.json). |
 | Windows GPU rendering | Private Mesa D3D12/VirGL/QEMU stack, stock accelerated Hyprland, changing browser video/input, noVNC framebuffer/input, clean shutdown and software rollback exercised on AMD Radeon. Clipboard and synthetic playback/microphone probes passed again in accelerated mode. Accelerated lock/unlock, full faster-desktop, physical media and other GPU/driver qualification remain open. [Evidence](validation/windows-wsl-gpu.json). |
 | Browser desktop and Super selector | Real isolated Linux Chromium on the Windows Docker host rendered the guest, unlocked it, opened the terminal, switched workspaces, and exercised persistence/release/reconnect. No physical Windows-key interception or full daily-development qualification is claimed. [Evidence](validation/browser-super-key.json). |
 | Clipboard | Authenticated WSS and actual Wayland clipboard tools round-tripped Unicode/multipart content and reconnect state. Browser permission/denial UI remains unverified. [Evidence](validation/backend-clipboard.json). |
@@ -353,7 +353,7 @@ These labels describe **observed scope**, not a guarantee of complete acceptance
 
 The keyboard browser smoke trusted the exported CA **only inside a disposable Chromium container**. It did not change Windows or the user's browser trust store and did not disable TLS validation.
 
-The recorded multi-architecture OCI artifact is historical and predates later fixes/features. It is ignored by Git and is not a current release download. Build from the current source; image architecture metadata alone is not runtime proof.
+Current private-image publication, registry digest/platform inspection, hosted checks, and actual extracted-bundle initialization are recorded in [release evidence](validation/private-release.json). Build success is not native ARM64/macOS runtime qualification. Local registry access still requires the operator's separate GHCR authentication.
 
 ## Development and tests
 

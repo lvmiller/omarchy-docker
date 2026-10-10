@@ -1,0 +1,70 @@
+{
+  "scope": "Final empty-storage KVM fresh-install acceptance using omarchy-docker:setup-review and the read-only official ISO cache",
+  "project": {
+    "directory": "C:/Users/logan/AppData/Local/Temp/omarchy-setup-final-20261010-0mprj5i1",
+    "container": "omarchy-setup-final-20261010-0mprj5i1-omarchy-1",
+    "storage_volume": "omarchy-setup-final-20261010-0mprj5i1_omarchy-storage",
+    "origin": "https://127.0.0.1:18099",
+    "profile": "kvm",
+    "resources": {
+      "cpu_cores": 4,
+      "ram_size": "8G",
+      "disk_size": "64G"
+    }
+  },
+  "doctor": {
+    "result": "passed without failures",
+    "observation": "Storage free space could not be measured read-only."
+  },
+  "install": {
+    "elapsed_seconds": 336.54,
+    "observed_stages": [
+      "download/iso-download",
+      "download/iso-verification",
+      "install/os-install",
+      "configure/session-config",
+      "configure/system-packages",
+      "configure/remoting-packages",
+      "configure/session-config",
+      "configure/reboot",
+      "configure/session-config",
+      "configure/session-readiness",
+      "ready/ready"
+    ],
+    "ready_checkpoint": {
+      "phase": "ready",
+      "stage": "ready",
+      "container_health": "healthy"
+    },
+    "guest": {
+      "identity": "uid=1000(setupfinal)",
+      "camera_package": "v4l2loopback-omarchy-dkms 0.15.4.omarchy1-1",
+      "loaded_camera_module": "0.15.4-omarchy1"
+    }
+  },
+  "webcam": {
+    "scope": "Real guest backend protocols only; generated media fixtures, not physical browser devices",
+    "five_stage_lifecycle": [
+      "initial_changing_frames",
+      "same_socket_restart",
+      "explicit_sender_stop",
+      "reconnect_new_patterns",
+      "disconnect"
+    ],
+    "fresh_probe": {
+      "result": "passed",
+      "evidence": "validation/backend-webcam-final-fresh.json"
+    },
+    "remoting_restart": {
+      "immediate_probe_before_readiness_wait": "failed because the public status endpoint transiently reported failed immediately after the requested user-service restart",
+      "readiness_wait": "setup.py wait --timeout 180 returned ready/ready",
+      "post_wait_probe": "passed",
+      "evidence": "validation/backend-webcam-after-remoting-restart.json"
+    }
+  },
+  "public_ca": {
+    "exported_path": "C:/Users/logan/AppData/Local/Temp/omarchy-setup-final-20261010-0mprj5i1/omarchy-root.crt",
+    "sha256_fingerprint": "12:6B:41:94:D4:63:D6:A1:2A:43:E1:EB:99:28:B2:0D:7E:5D:31:87:F3:ED:E9:DD:F5:34:72:C7:A1:3A:B2:4D",
+    "trust_changed": false
+  }
+}

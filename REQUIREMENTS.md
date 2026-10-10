@@ -84,7 +84,7 @@ The [Windows GPU evidence](validation/windows-wsl-gpu.json) and [accelerated bro
 - A real shutdown deadlock was reproduced and fixed in Mesa: Linux `eventfd()` may return zero after QEMU closes stdin; casting that to `HANDLE` supplies NULL to D3D12 `SetEventOnCompletion`, synchronously waiting before the command queue is signalled. The patch preserves a nonzero event handle and checks allocation failure. The closed-stdin reproducer and diskless QMP quit then passed; the full accelerated guest powered off normally without forced termination. Cleanup is not bypassed.
 - Stock Omarchy 4.0.4 / Hyprland 0.56.2 on kernel 7.2.5-3-omarchy reported **virgl (D3D12 (AMD Radeon(TM) Graphics))**. The browser stream independently reported that renderer, readback capture and software x264. Changing video and individually correlated keys worked. An accelerated lock/unlock cycle is not separately recorded in this evidence.
 - The same disk successfully switched GPU→software→GPU, with guest llvmpipe in software mode and VirGL/D3D12 restored after recreation. The authenticated [noVNC browser console](validation/windows-wsl-gpu-recovery.png) displayed the accelerated framebuffer and advanced the guest's unique input sequence from 82 to 83; the normal desktop reconnected with sequence 83. This is not a console lock/unlock test.
-- Clipboard and synthetic playback/microphone backend probes passed again in accelerated mode, including Unicode/multipart/reconnect and duplex/stop/resume behavior. Unauthenticated landing/desktop/console HTTP and desktop WSS returned 401; foreign/null Origin returned 403, while authenticated exact Origin returned 200. Physical media, the existing webcam defect and a second LAN client remain unqualified.
+- Clipboard and synthetic playback/microphone backend probes passed again in accelerated mode, including Unicode/multipart/reconnect and duplex/stop/resume behavior. Unauthenticated landing/desktop/console HTTP and desktop WSS returned 401; foreign/null Origin returned 403, while authenticated exact Origin returned 200. Physical media, webcam operation in this accelerated comparison, and a second LAN client were not qualified by that run.
 
 The normalized runs below used the same image/disk, 4 vCPUs, 8 GiB guest RAM, actual 1280×720 video, a 60 FPS test cap, CSS viewport 1280×720/DPR 1.25, unchanged quality/effects and a two-CPU isolated Linux Chromium client. Each had a 15-second warm-up and at least 60 seconds of animation/input. Sixteen-bit marker stripes encode a unique delivered-key sequence; input latency uses one client clock. The clone-only manual geometry override is still not a production geometry fix.
 
@@ -146,17 +146,15 @@ There is currently no accessible Linux, macOS, or ARM runtime host evidence. A m
 
 The operator needs Python 3.10+, a running Linux Docker daemon, Docker Compose v2.30+, Docker registry access for the selected image, a dedicated project directory, and an intended TLS DNS name/IP. KVM profiles also require an x86-64 Docker daemon exposing `/dev/kvm`; standard ARM64/macOS use a native-architecture container with an x86 guest under TCG, not KVM. WSL GPU is amd64-only and requires KVM, `/dev/dxg`, matching daemon-visible `/usr/lib/wsl` libraries, and the dedicated WSL image. Native Linux GPU remains a separate x86-64 render-node profile.
 
-The planned first private setup prerelease is `v0.1.0-setup.1`; this is a planning label, not a published-release claim. When an operator has published a chosen private prerelease, authenticate to GitHub and download its ZIP separately from registry authentication:
+Private setup prereleases are published on the [releases page](https://github.com/lvmiller/omarchy-docker/releases). Select a tag explicitly rather than a moving `latest`; replace `CHOSEN_TAG` below with that selection:
 
 ```text
-VERSION=<chosen-private-prerelease-tag>
 gh auth login
-gh release download "$VERSION" --repo lvmiller/omarchy-docker --pattern "omarchy-docker-$VERSION.zip"
-unzip "omarchy-docker-$VERSION.zip" -d omarchy-docker
-cd omarchy-docker
-docker login ghcr.io                    # only when the selected private registry requires it
-docker pull <immutable-image-reference>
+gh release list --repo lvmiller/omarchy-docker
+gh release download CHOSEN_TAG --repo lvmiller/omarchy-docker --pattern "omarchy-docker-*.zip"
 ```
+
+Extract into a new dedicated directory and run subsequent commands there. Authenticate Docker separately with `docker login ghcr.io -u YOUR_GITHUB_LOGIN`; use a PAT (classic) with `read:packages` and package access at its password prompt, with organization SSO authorization when applicable. Never put tokens in command arguments or `.env`.
 
 GitHub Release credentials do not grant registry access by implication. A release is selected by its operator-chosen tag and immutable image digest, never a moving `latest` tag. Before use, check `release.json`: it records the release version, source repository/revision, standard and WSL image references/digests, pinned dependencies, and SHA-256 hashes of the release assets. Verify every release file listed in `SHA256SUMS`. The assembled ZIP contains required helpers/settings and image-only Compose definitions; it cannot introduce a normal implicit source build.
 
@@ -166,6 +164,7 @@ For a new deployment:
 
 ```text
 python setup.py init --profile kvm --tls-host desktop.example.test
+docker compose pull
 python setup.py doctor
 python setup.py up
 ```
@@ -174,12 +173,17 @@ The root `--project-dir PATH` option may precede any command when operating on a
 
 `init` persists `COMPOSE_FILE`, `COMPOSE_PROJECT_NAME`, and `COMPOSE_PATH_SEPARATOR`. It retains pre-existing private entries in `COMPOSE_FILE` and appends `--compose-file` entries after the selected managed files. The persisted selection is why normal lifecycle commands are plain `docker compose …`. An explicit `-f` replaces that entire list: it must repeat every managed and private override, or it can silently select different mounts/secrets. Do not export conflicting Compose-selection variables; `doctor` warns if inherited values differ. `--project-name` cannot change an existing deployment name.
 
+Resolve the prospective managed/private Compose selection before creating inputs. Preserve the existing resolved project name, retained private overrides and their actual secret/shared paths; failure must not silently select another deployment. Existing named shared volumes are supported without creating or changing them.
+
 For standard/TCG/Linux-GPU profiles, `init` takes the standard immutable image from `release.json` or accepts `--image <immutable-standard-reference>`. The WSL profile takes both release references from `release.json`; `--image <immutable-wsl-reference>` and `--base-image <immutable-standard-reference>` remain explicit custom-reference options, and the latter is required when no standard base image is already persisted.
 
 Source builds are developer opt-in only:
 
 ```text
 python setup.py init --profile kvm --tls-host desktop.example.test --build
+docker compose build --pull
+python setup.py doctor
+python setup.py up
 ```
 
 `--build` is incompatible with `--image` and `--base-image`, adds `compose.build.yml`, and selects the final target (or the WSL GPU target for `wsl-gpu`). Normal base and WSL overlays remain image-only and must not build implicitly.
@@ -197,7 +201,7 @@ python setup.py up --no-wait
 python setup.py wait --timeout 14400
 ```
 
-`up` is `docker compose up --detach --no-build`; omitting `--no-wait` runs the same wait directly. `wait` is installation-aware and prints durable phase/substage changes (`download`, `install`, `configure`, `ready`). It returns only when the durable checkpoint is `ready` and runtime health agrees. Docker may be `unhealthy` during installation/configuration without justifying reset; a short non-running interval can be the controlled guest reboot. An exited/dead container or a durable failed state requires diagnostics and a restart that preserves storage.
+`up` uses `docker compose up --detach --no-build`; one explicit `--timeout` budget covers pull/recreation and the subsequent wait. `wait` prints phase/substage changes and requires both a durable `ready` checkpoint and live runtime health. A transient public failure during a ready guest's reboot or service restart is not a reset instruction; wait for recovery, subject to the same deadline. An exited/dead container or an installation/configuration failure requires diagnostics and a storage-preserving retry. After an intentional remoting restart, run `python setup.py wait` before starting media probes.
 
 ### Profiles, installation media, and cache
 
@@ -441,7 +445,7 @@ Every row below remains an acceptance requirement. “Unverified” means no cla
 
 | Scenario | Required observable outcome | Current status |
 |---|---|---|
-| Fresh install | On empty dedicated KVM storage without `/dev/dri`, official Omarchy installs without console typing; root is Btrfs; automatic stock Hyprland and browser desktop reach ready. | **Partially evidenced.** The final image completed a fresh unattended install through `ready`, including its controlled reboot, with Linux user `devuser` distinct from web user `browser.owner`. Btrfs, stock software-rendered Hyprland, Docker, and media removal passed; actual H.264 decoded to a 1280×720 desktop frame. Real-browser qualification remains unverified. |
+| Fresh install | On empty dedicated KVM storage without `/dev/dri`, official Omarchy installs without console typing; root is Btrfs; automatic stock Hyprland and browser desktop reach ready. | **Backend setup verified; physical browser qualification remains separate.** The final helper-driven empty-storage KVM `up` reached healthy `ready` in 336.54 seconds using the verified read-only ISO cache, including native packages and the observed controlled reboot, without manual guest fixes. The custom module, full webcam lifecycle, remoting restart/recovery and public-CA export passed. [Current setup evidence](validation/setup-fresh-install.json). Earlier Btrfs, stock Hyprland, guest Docker, media removal and decoded desktop evidence is retained below; this duration is one cached-install observation, not a performance guarantee. |
 | Development desktop | In browser: terminal/editor type and save `omarchy-container-check`, workspace switch, web page, native build/run, and guest `docker run --rm hello-world` over a five-minute exercise without frozen/missed input. | **Partially evidenced.** Native compilation and ordinary unprivileged-user guest Docker passed, including after restore. An isolated real Chromium client rendered the desktop, unlocked the guest, opened the stock terminal with F8+Enter, switched workspaces with F8/F9, and typed a command that wrote an exact marker. Preference persistence, Off, key release, and remoting reconnect passed. The editor/web-page/five-minute scenario remains unverified. |
 | Faster Windows desktop | Pass the [cadence, latency, efficiency, fidelity and full-path performance gates](#faster-desktop-acceptance-gates) on the named Windows host and actual Windows browsers; retain raw repeated A/B evidence. | **Unverified release gate; measured GPU benefit recorded.** Normalized 60 FPS GPU/software comparison improved cadence and reduced VM CPU use; GPU input p95 remained 115.6–118.6 ms, above the 100 ms gate. Three balanced pairs, physical Windows/LAN, development/fidelity and full media gates remain open. Shipped defaults are unchanged. |
 | Windows accelerated rendering | Explicit backend preflight, actual AMD host GL plus guest VirGL/stock Hyprland, recovery/capture/reboot and performance improvement; no silent software fallback. | **Implemented with AMD evidence.** Coherent optional runtime, external EGL/VirGL transfers/fences, accelerated stock guest/browser, noVNC input, graceful poweroff and software→GPU recreation passed on disposable storage. Other drivers/adapters and full faster-desktop/media/update qualification remain open. |
@@ -467,10 +471,13 @@ The following observations are deliberately narrow:
 
 - The corrected camera package was installed through native pacman/DKMS hooks. The real consumer passed all five active/idle/reconnect stages after remoting restart and an in-guest reboot. An explicit `docker compose exec -it omarchy /opt/omarchy/src/camera-upgrade.sh` migration from the stock driver then passed with a hidden sudo prompt, unchanged guest machine identity, verified new boot/kernel/module/health, and a complete subsequent probe. Deliberate user-working-directory Python import sentinels were not executed by the privileged migration. See [migration evidence](validation/camera-upgrade.json) and [reboot evidence](validation/camera-guest-reboot.json). These are synthetic backend checks, not physical browser-camera qualification.
 - A real provisioning resume reused the completed native package receipt: both the receipt and `/var/log/pacman.log` retained their exact hashes and modification times while session configuration and the required controlled reboot reached ready. See [package-resume evidence](validation/setup-package-resume.json). Later deliberate stock-driver replacement belonged to the separate migration fixture and is not part of that reuse claim.
+- Matching-module interactive migration was also a real no-op: the hidden sudo prompt passed, boot ID was unchanged, and no native camera-package transaction was added. See [idempotence evidence](validation/camera-upgrade-noop.json).
+- Final empty-storage setup and post-remoting-restart webcam checks passed. An immediate probe during the intentional service restart saw the transient failed status; ordinary readiness waiting recovered without repair/reset before the complete probe passed. Public-CA export printed its exact fingerprint without installing trust. See [fresh-install evidence](validation/setup-fresh-install.json).
+- The published private prerelease's actual registry manifests, digest lock, checksums and extracted standalone KVM/WSL bundle initialization were verified. Publication checked package privacy with `GITHUB_TOKEN`. Existing local credentials lacked GHCR access; no local pull/boot of that registry image or credential changes are claimed. Runtime acceptance used the local source build. See [release evidence](validation/private-release.json).
 
 - Fresh-install acquisition was exercised through the real supervisor/upstream `execve` boundary with its inherited exclusive storage claim. The read-only cache supplied the pinned 6,185,304,064-byte official ISO; verification completed and the guest advanced into installation/configuration. This observation does not by itself qualify subsequent provisioning or media.
 
-- Twenty isolated Python `unittest` behavioral tests passed in the Linux image: the existing sixteen state/locking/checkpoint and endpoint/password boundaries plus four graphics-mode/adapter cases. Earlier shipped Bash/Python parsing and six keyboard tests have recorded passes; those unchanged checks were not rerun for the graphics backend. These checks do not replace actual desktop/media runs.
+- The hosted release gate passed all 130 Python behavioral tests without skips and all six Node keyboard tests, plus Compose and both-target Dockerfile checks. Local Windows helper/Compose suites and the actual WSL `/dev/dxg`/read-only-library doctor passed; the socketless Linux gate's Docker-CLI skips and its initial missing-curl fixture error are documented in [local gate evidence](validation/setup-final-gates.json). These checks do not replace actual desktop/media runs.
 - On the current Windows x86-64 Docker Desktop/WSL2 host, the actual `/dev/kvm` ioctl returned API version 12. No `/dev/dri` device was mapped.
 - After two earlier unattended ISO runs reached SDDM, the final reviewed image completed a new disk-free install through `download → install → configure → ready`, including its controlled ACPI stop/start, without console typing or manual guest fixes. Linux user `devuser` differed from web user `browser.owner`. Root was Btrfs; stock Hyprland used the Lua 1280×720 monitor extension and software-rendering environment; ordinary guest Docker passed; installer/seed media were absent. See [`validation/windows-final-fresh-install.txt`](validation/windows-final-fresh-install.txt).
 - A separate final-image install was deliberately interrupted with container SIGKILL on the real guest-reset event after disk writes, while its durable phase was still `install`. Restart used the same primary disk inode (`313871`), reached `configure`, performed the controlled reboot, and became `ready`; QMP then confirmed no attached installer/seed. See [`validation/windows-interrupted-install.txt`](validation/windows-interrupted-install.txt). The interruption occurred at installer reboot, not mid-format.

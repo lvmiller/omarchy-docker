@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 90
     env:
       IMAGE: omarchy-ci:standard-amd64
-      REPORT_DIR: ${{ runner.temp }}/omarchy-image-reports/standard-amd64
+      REPORT_DIR: omarchy-image-reports/standard-amd64
       DOCKER_BUILD_SUMMARY: 'false'
       DOCKER_BUILD_RECORD_UPLOAD: 'false'
     steps:
@@ -48,13 +48,13 @@ jobs:
         run: python3 tools/ci_setup_smoke.py --image "$IMAGE"
       - name: Scan local standard image
         if: ${{ always() && steps.build.outcome == 'success' }}
-        run: python3 tools/ci_image_scan.py --image "$IMAGE" --report-dir "$REPORT_DIR"
+        run: python3 tools/ci_image_scan.py --image "$IMAGE" --report-dir "$RUNNER_TEMP/$REPORT_DIR"
       - name: Upload standard scan reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: image-scan-standard-amd64
-          path: ${{ env.REPORT_DIR }}
+          path: ${{ runner.temp }}/${{ env.REPORT_DIR }}
           if-no-files-found: warn
           retention-days: 7
 
@@ -77,7 +77,7 @@ jobs:
             image: omarchy-ci:wsl-amd64
             qemu: false
     env:
-      REPORT_DIR: ${{ runner.temp }}/omarchy-image-reports/${{ matrix.name }}
+      REPORT_DIR: omarchy-image-reports/${{ matrix.name }}
       DOCKER_BUILD_SUMMARY: 'false'
       DOCKER_BUILD_RECORD_UPLOAD: 'false'
     steps:
@@ -103,12 +103,12 @@ jobs:
           cache-to: type=gha,mode=max,scope=ci-${{ matrix.name }}
       - name: Scan local ${{ matrix.name }} image
         if: ${{ always() && steps.build.outcome == 'success' }}
-        run: python3 tools/ci_image_scan.py --image "${{ matrix.image }}" --report-dir "$REPORT_DIR"
+        run: python3 tools/ci_image_scan.py --image "${{ matrix.image }}" --report-dir "$RUNNER_TEMP/$REPORT_DIR"
       - name: Upload ${{ matrix.name }} scan reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: image-scan-${{ matrix.name }}
-          path: ${{ env.REPORT_DIR }}
+          path: ${{ runner.temp }}/${{ env.REPORT_DIR }}
           if-no-files-found: warn
           retention-days: 7

@@ -112,6 +112,7 @@ class WindowsSetupEntrypointTests(unittest.TestCase):
         )
         sid = next(csv.reader(identity.stdout.splitlines()))[-1]
         script = (
+            "$ErrorActionPreference = 'Stop'; "
             "$acl = Get-Acl -LiteralPath $env:SETUP_ACL_PATH; "
             "$rules = @($acl.GetAccessRules($true, $true, "
             "[System.Security.Principal.SecurityIdentifier]) | ForEach-Object { "
@@ -119,11 +120,17 @@ class WindowsSetupEntrypointTests(unittest.TestCase):
             "allow=($_.AccessControlType -eq 'Allow'); inherited=$_.IsInherited} }); "
             "@{protected=$acl.AreAccessRulesProtected; rules=$rules} | ConvertTo-Json -Depth 4"
         )
+        # A PowerShell Core parent can export incompatible module search paths
+        # into Windows PowerShell. Let the selected engine initialize its own.
+        environment = {key: value for key, value in os.environ.items()
+                       if key.upper() != "PSMODULEPATH"}
+        environment["SETUP_ACL_PATH"] = str(path)
         result = subprocess.run(
             [POWERSHELL, "-NoProfile", "-NonInteractive", "-Command", script],
-            check=True, capture_output=True, text=True, encoding="utf-8",
-            env={**os.environ, "SETUP_ACL_PATH": str(path)},
+            check=False, capture_output=True, text=True, encoding="utf-8",
+            env=environment,
         )
+        self.assertEqual(result.returncode, 0, result.stderr)
         acl = json.loads(result.stdout)
         self.assertTrue(acl["protected"], acl)
         self.assertTrue(any(rule["sid"] == sid and rule["allow"] and

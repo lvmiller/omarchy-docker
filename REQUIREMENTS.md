@@ -449,6 +449,10 @@ The aggregate workflow also runs `tools/ci_static.py` with pinned Ruff 0.14.14 c
 
 `.github/workflows/vm-integration.yml` is limited to relevant trusted `main` pushes, a weekly schedule, and manual dispatch. It requires a Linux/AMD64 Docker daemon with `KVM_GET_API_VERSION=12`; there is no TCG fallback. The workflow builds and vulnerability-scans the exact source image, completes a fresh install in a UUID-named disposable project, verifies the exported public CA and authenticated HTTPS routes, and proves machine identity, package/receipt digests, and a Btrfs home marker across a graceful container restart and forced recreation. Cleanup is label/name scoped to that fixture. Its uploaded JSON contains only hashes, status codes, and a sanitized failure phase/error; it excludes credentials, private keys, guest disks, and raw logs.
 
+The bootstrap image layer upgrades all already-installed Debian packages before installing runtime dependencies. This avoids retaining fixable inherited-base vulnerabilities merely because those packages were not named in `apt-get install`. Scheduled image builds bypass layer caches to refresh those packages; immutable base references and payload checksums remain pinned.
+
+Linux behavior CI explicitly selects Python 3.12 and Node.js 24. The stable `Required CI` aggregate requires successful mandatory jobs and validates selected-versus-skipped image/Windows jobs. The repository enforces full commit-SHA action pins, read-only default tokens, and no workflow pull-request approval. Enforcing `Required CI` as a merge requirement remains blocked by GitHub's private-repository plan: branch protection and ruleset APIs return HTTP 403 requesting a plan upgrade or public visibility. Neither billing nor visibility is changed by this project automation.
+
 The executable backend probes are included in `.omarchy-media/`. They require host Python with `websocket-client` and `Pillow`, host FFmpeg, Docker access, and a ready disposable test guest. Run from the repository root, replacing the container, origin, username, and password-file path:
 
 ```text

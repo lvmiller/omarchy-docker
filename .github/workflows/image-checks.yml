@@ -41,6 +41,7 @@ jobs:
           target: final
           platforms: linux/amd64
           load: true
+          no-cache: ${{ github.event_name == 'schedule' }}
           tags: ${{ env.IMAGE }}
           cache-from: type=gha,scope=ci-standard-amd64
           cache-to: type=gha,mode=max,scope=ci-standard-amd64
@@ -51,7 +52,7 @@ jobs:
         run: python3 tools/ci_image_scan.py --image "$IMAGE" --report-dir "$RUNNER_TEMP/$REPORT_DIR"
       - name: Upload standard scan reports
         if: always()
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: image-scan-standard-amd64
           path: ${{ runner.temp }}/${{ env.REPORT_DIR }}
@@ -98,6 +99,7 @@ jobs:
           target: ${{ matrix.target }}
           platforms: ${{ matrix.platform }}
           load: true
+          no-cache: ${{ github.event_name == 'schedule' }}
           tags: ${{ matrix.image }}
           cache-from: type=gha,scope=ci-${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=ci-${{ matrix.name }}
@@ -106,7 +108,7 @@ jobs:
         run: python3 tools/ci_image_scan.py --image "${{ matrix.image }}" --report-dir "$RUNNER_TEMP/$REPORT_DIR"
       - name: Upload ${{ matrix.name }} scan reports
         if: always()
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: image-scan-${{ matrix.name }}
           path: ${{ runner.temp }}/${{ env.REPORT_DIR }}

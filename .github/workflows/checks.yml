@@ -43,6 +43,13 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
       - name: Install isolated media-test dependencies
         shell: bash
         run: |
@@ -145,11 +152,21 @@ jobs:
           WINDOWS_RESULT: ${{ needs.windows.result }}
           SECURITY_RESULT: ${{ needs.security.result }}
           IMAGES_RESULT: ${{ needs.images.result }}
+          WINDOWS_SELECTED: ${{ needs.select.outputs.windows }}
+          IMAGES_SELECTED: ${{ needs.select.outputs.image }}
         run: |
           set -euo pipefail
-          for result in "$SELECT_RESULT" "$BEHAVIOR_RESULT" "$STATIC_RESULT" "$WINDOWS_RESULT" "$SECURITY_RESULT" "$IMAGES_RESULT"; do
-            case "$result" in
-              success|skipped) ;;
-              *) printf 'Required dependency ended with status: %s\n' "$result" >&2; exit 1 ;;
+          for result in "$SELECT_RESULT" "$BEHAVIOR_RESULT" "$STATIC_RESULT" "$SECURITY_RESULT"; do
+            if [[ "$result" != success ]]; then
+              printf 'Mandatory dependency ended with status: %s\n' "$result" >&2
+              exit 1
+            fi
+          done
+          for check in WINDOWS IMAGES; do
+            selected="${check}_SELECTED"
+            result="${check}_RESULT"
+            case "${!selected}:${!result}" in
+              true:success|false:skipped) ;;
+              *) printf '%s selection/result mismatch: %s/%s\n' "$check" "${!selected}" "${!result}" >&2; exit 1 ;;
             esac
           done

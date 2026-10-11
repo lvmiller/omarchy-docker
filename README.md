@@ -392,6 +392,10 @@ Focused static correctness checks run Ruff's undefined-name/syntax rules for Pyt
 
 A separate trusted-main, weekly, and manual `VM integration` workflow requires a hosted Linux/AMD64 runner that exposes the real KVM API; it fails rather than falling back to TCG. It builds and scans the exact source image, performs a fresh installation in a UUID-named disposable volume, verifies CA-backed HTTPS authentication and management SSH, and compares machine identity, package/receipt digests, and a Btrfs home marker across a graceful container restart and forced container recreation. Uploaded evidence contains hashes and status codes, not generated passwords, private keys, disks, or raw command output. Pull requests do not execute this privileged VM lifecycle.
 
+The always-started `Checks` workflow uses Python 3.12 and Node.js 24 for the Linux behavior suites. Its stable `Required CI` job requires every mandatory job to succeed and accepts a skipped expensive job only when the change selector explicitly excluded it. Documentation-only pushes therefore still receive a conclusive check. Weekly image builds bypass layer caches so Debian package updates are refreshed; ordinary change-driven builds reuse scoped caches.
+
+Repository policy requires full commit-SHA action pins and read-only default workflow tokens; workflow pull-request approval is disabled. `Required CI` is ready to become the required merge check, but GitHub currently rejects both branch protection and rulesets for this private repository with a plan-upgrade requirement. Repository visibility and billing are unchanged; until that prerequisite is resolved, a green check is informative, not an enforced merge barrier.
+
 ### Backend integration probes
 
 The probes in [`.omarchy-media/`](.omarchy-media/) require host Python with `websocket-client` and `Pillow`, host FFmpeg, Docker access, and a ready **disposable** guest. Substitute the actual container name, public origin, web username, and private password-file path:

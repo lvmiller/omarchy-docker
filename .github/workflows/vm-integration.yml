@@ -45,6 +45,25 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+      - name: Provision disk capacity on the disposable hosted runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          echo "Disk capacity before removing unused hosted-runner SDKs:"
+          df -h "$RUNNER_TEMP"
+          # This job owns the ephemeral runner. Keep Docker, Python, compilers,
+          # and swap; remove only SDKs this VM/build workflow never consumes.
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          python3 - <<'PY'
+          import os
+          import shutil
+          free = shutil.disk_usage(os.environ["RUNNER_TEMP"]).free
+          minimum = 40 * 1024**3
+          print(f"Available disposable runner capacity: {free // 1024**3} GiB")
+          if free < minimum:
+              raise SystemExit("The fresh 32 GiB guest plus ISO/build overhead needs at least 40 GiB free.")
+          PY
       - name: Require real KVM before building
         shell: bash
         run: |
@@ -87,7 +106,7 @@ jobs:
           python3 tools/ci_vm_smoke.py --image omarchy-ci:vm-integration --report-dir "$RUNNER_TEMP/omarchy-ci-reports/vm-integration"
       - name: Upload safe CI reports
         if: always()
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: vm-integration-reports-${{ github.run_id }}
           path: ${{ runner.temp }}/omarchy-ci-reports

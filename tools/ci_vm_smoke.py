@@ -13,6 +13,7 @@ import http.client
 import json
 from pathlib import Path
 import secrets
+import shutil
 import shlex
 import ssl
 import subprocess
@@ -55,6 +56,45 @@ def _safe_failure(error: BaseException) -> str:
     """Keep reports useful without copying command output or fixture secrets."""
     text = str(error).replace("\r", " ").replace("\n", " ").strip()
     return (text or error.__class__.__name__)[:500]
+
+
+def _failure_diagnostics(project: Any) -> dict[str, Any]:
+    """Retain bounded resource/state evidence, never complete logs or secrets."""
+    result: dict[str, Any] = {
+        "controller_free_bytes": shutil.disk_usage(project.directory).free,
+    }
+    try:
+        snapshot = project.compose(
+            "exec", "-T", "omarchy", "python3", "-c",
+            "import json, pathlib, shutil, socket; "
+            "root=pathlib.Path('/storage'); disk=root/'data.qcow2'; "
+            "state=json.loads((root/'omarchy/state.json').read_text()); "
+            "probe=socket.socket(); probe.settimeout(2); "
+            "print(json.dumps({'storage_free_bytes':shutil.disk_usage(root).free, "
+            "'disk_bytes':disk.stat().st_size if disk.exists() else 0, "
+            "'checkpoint':state.get('phase'), 'checkpoint_error':state.get('error'), "
+            "'ssh_port_connectable':probe.connect_ex(('127.0.0.1',22))==0})); probe.close()",
+            check=False, timeout=30,
+        )
+        if snapshot.returncode == 0:
+            result["runtime"] = json.loads(snapshot.stdout)
+        else:
+            result["runtime_snapshot_unavailable"] = True
+        logs = project.compose("logs", "--no-color", "--tail", "300", "omarchy",
+                               check=False, timeout=30)
+        # Only fixed classifications leave the process, not arbitrary log lines.
+        text = (logs.stdout + logs.stderr).lower()
+        result["log_signals"] = {
+            "out_of_space": "no space left" in text or "not enough free" in text,
+            "out_of_memory": "out of memory" in text or "cannot allocate memory" in text,
+            "ssh_deadline": "did not reach management ssh" in text,
+            "network_unreachable": "network is unreachable" in text,
+            "dns_failure": "could not resolve" in text or "temporary failure in name resolution" in text,
+            "kvm_error": "failed to initialize kvm" in text or "kvm acceleration not available" in text,
+        }
+    except (CiCommandError, OSError, ValueError):
+        result["runtime_snapshot_unavailable"] = True
+    return result
 
 
 def _run(command: list[str], *, timeout: int) -> subprocess.CompletedProcess[str]:
@@ -304,6 +344,7 @@ def smoke(image: str, report_dir: Path) -> None:
                 }
             except Exception as error:
                 report.update(result="failed", phase=phase, error=_safe_failure(error))
+                report["diagnostics"] = _failure_diagnostics(project)
                 _write_report(report_dir, "vm-integration.json", report)
                 failure_recorded = True
                 raise

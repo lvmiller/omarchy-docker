@@ -34,6 +34,7 @@ COPY --chmod=755 tools/build_camera_package.py /opt/omarchy/build_camera_package
 RUN <<'BUILD'
 set -eu
 apt-get update
+apt-get upgrade -y --no-install-recommends
 apt-get install -y --no-install-recommends ca-certificates curl jq openssh-client openssl patch python3 zstd
 apt-get clean
 rm -rf /var/lib/apt/lists/*

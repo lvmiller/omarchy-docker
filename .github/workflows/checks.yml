@@ -76,6 +76,23 @@ jobs:
           docker buildx build --check --target final --platform linux/amd64,linux/arm64 .
           docker buildx build --check --target wsl-gpu --platform linux/amd64 .
 
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install isolated Ruff
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/omarchy-static"
+          "$RUNNER_TEMP/omarchy-static/bin/python" -m pip install --disable-pip-version-check ruff==0.14.14
+          echo "$RUNNER_TEMP/omarchy-static/bin" >> "$GITHUB_PATH"
+      - name: Run Python and shell correctness checks
+        run: python3 tools/ci_static.py
+
+
   windows:
     needs: select
     if: ${{ needs.select.outputs.windows == 'true' }}
@@ -100,7 +117,7 @@ jobs:
   required:
     name: Required CI
     if: always()
-    needs: [select, behavior, windows, security, images]
+    needs: [select, behavior, static, windows, security, images]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -109,12 +126,13 @@ jobs:
         env:
           SELECT_RESULT: ${{ needs.select.result }}
           BEHAVIOR_RESULT: ${{ needs.behavior.result }}
+          STATIC_RESULT: ${{ needs.static.result }}
           WINDOWS_RESULT: ${{ needs.windows.result }}
           SECURITY_RESULT: ${{ needs.security.result }}
           IMAGES_RESULT: ${{ needs.images.result }}
         run: |
           set -euo pipefail
-          for result in "$SELECT_RESULT" "$BEHAVIOR_RESULT" "$WINDOWS_RESULT" "$SECURITY_RESULT" "$IMAGES_RESULT"; do
+          for result in "$SELECT_RESULT" "$BEHAVIOR_RESULT" "$STATIC_RESULT" "$WINDOWS_RESULT" "$SECURITY_RESULT" "$IMAGES_RESULT"; do
             case "$result" in
               success|skipped) ;;
               *) printf 'Required dependency ended with status: %s\n' "$result" >&2; exit 1 ;;

@@ -63,8 +63,9 @@ ninja install
 
 ;;
 probe)
+read -r -a probe_flags <<< "$(pkg-config --cflags --libs virglrenderer epoxy egl)"
 cc -O2 -Wall -Wextra -Werror /build/virgl-probe.c -o "$prefix/bin/virgl-probe" \
-  -I/build/src/virglrenderer/src $(pkg-config --cflags --libs virglrenderer epoxy egl)
+  -I/build/src/virglrenderer/src "${probe_flags[@]}"
 install -d "$prefix/share/licenses"
 install -m 644 /build/src/mesa/docs/license.rst "$prefix/share/licenses/Mesa.txt"
 install -m 644 /build/src/virglrenderer/COPYING "$prefix/share/licenses/virglrenderer.txt"

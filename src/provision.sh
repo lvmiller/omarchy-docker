@@ -2,6 +2,7 @@
 set -Eeuo pipefail
 umask 077
 source /run/omarchy/settings.sh
+# shellcheck source=src/ssh.sh
 source /opt/omarchy/src/ssh.sh
 check_session() {
   timeout -k 5 30 ssh "${ssh_options[@]}" "$USERNAME@127.0.0.1" /usr/local/bin/omarchy-check-session </dev/null

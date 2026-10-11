@@ -28,6 +28,14 @@ PLAY_HZ = 733
 MIC_HZ = 997
 MIC_NAMES = {"SelkiesVirtualMic", "output.SelkiesVirtualMic"}
 
+class CleanupError(RuntimeError):
+    """Multiple owned-resource cleanup failures on Python 3.10+."""
+
+    def __init__(self, message, errors):
+        self.errors = tuple(errors)
+        super().__init__(f"{message} ({len(self.errors)} failure(s))")
+
+
 
 def require(condition, message):
     if not condition:
@@ -327,7 +335,7 @@ def playback_check(ctx, ws, fixture, channels, phase, mic_source=None):
                 except Exception as error:
                     failures.append(error)
         if failures:
-            raise ExceptionGroup(f"{phase}: audio consumer cleanup failed", failures)
+            raise CleanupError(f"{phase}: audio consumer cleanup failed", failures) from failures[0]
 
 
 def run(ctx):
@@ -464,4 +472,4 @@ def run(ctx):
         except Exception as error:
             cleanup_errors.append(error)
         if cleanup_errors:
-            raise ExceptionGroup("Audio probe cleanup failed", cleanup_errors)
+            raise CleanupError("Audio probe cleanup failed", cleanup_errors) from cleanup_errors[0]

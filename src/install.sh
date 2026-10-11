@@ -3,6 +3,8 @@
 set -Eeuo pipefail
 BOOT=""
 ARGUMENTS=""
+# Sourced entrypoint API consumed after this file returns.
+# shellcheck disable=SC2034
 BOOT_INDEX=9
 
 if [[ ${OMARCHY_FRESH:-N} == Y ]]; then
@@ -20,7 +22,11 @@ if [[ ${OMARCHY_FRESH:-N} == Y ]]; then
   fi
   chmod 600 /storage/omarchy/ssh/id_ed25519
   python3 /opt/omarchy/src/config.py seed
+  # Sourced entrypoint API consumed after this file returns.
+  # shellcheck disable=SC2034
   BOOT="$iso"
+  # Sourced entrypoint API consumed after this file returns.
+  # shellcheck disable=SC2034
   ARGUMENTS='-drive file=/run/omarchy/seed.iso,format=raw,if=none,readonly=on,id=omarchy-seed -device usb-storage,drive=omarchy-seed,id=omarchy-seed-device,removable=on'
   python3 /opt/omarchy/src/state.py transition install
   python3 /opt/omarchy/src/state.py status install 'Installing official Omarchy; no console input is required.' os-install

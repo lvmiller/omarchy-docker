@@ -9,6 +9,7 @@ if [[ ! -t 0 || ! -t 1 || ! -t 2 ]]; then
 fi
 
 source /run/omarchy/settings.sh
+# shellcheck source=src/ssh.sh
 source /opt/omarchy/src/ssh.sh
 
 package=/opt/omarchy/payload/camera.pkg.tar.zst

@@ -1,0 +1,5 @@
+# Correctness checks only: do not turn CI into a repository-wide style migration.
+target-version = "py310"
+
+[lint]
+select = ["E9", "F63", "F7", "F82"]

@@ -52,9 +52,10 @@ jobs:
           test "$RUNNER_ENVIRONMENT" = github-hosted
           echo "Disk capacity before removing unused hosted-runner SDKs:"
           df -h "$RUNNER_TEMP"
-          # This job owns the ephemeral runner. Keep Docker, Python, compilers,
-          # and swap; remove only SDKs this VM/build workflow never consumes.
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          # This job owns the ephemeral runner. Keep Docker, Python, native
+          # build tools, and swap; remove only unused SDKs and CodeQL bundles.
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup \
+            /usr/share/swift /opt/hostedtoolcache/CodeQL
           python3 - <<'PY'
           import os
           import shutil

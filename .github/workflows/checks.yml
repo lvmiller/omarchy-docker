@@ -54,3 +54,8 @@ jobs:
     uses: ./.github/workflows/windows-setup.yml
     permissions:
       contents: read
+
+  security:
+    uses: ./.github/workflows/security.yml
+    permissions:
+      contents: read

@@ -441,6 +441,8 @@ py -3 -m unittest discover -s tests -p test_setup_windows.py -v
 
 This is host-tool coverage, not Windows guest/GPU/browser qualification. It neither changes certificate trust nor boots a VM.
 
+The reusable `Security` workflow scans all reachable Git history with a checksum-verified pinned Gitleaks binary. Any finding or scanner/report failure blocks the check. Only a redacted location report is uploaded; raw scanner output and detected values are deleted on the runner.
+
 The executable backend probes are included in `.omarchy-media/`. They require host Python with `websocket-client` and `Pillow`, host FFmpeg, Docker access, and a ready disposable test guest. Run from the repository root, replacing the container, origin, username, and password-file path:
 
 ```text

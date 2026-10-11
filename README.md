@@ -384,6 +384,8 @@ node --test tests/test_keyboard.cjs
 
 These suites protect state/configuration boundaries and keyboard transitions; they do not replace actual guest/browser/media acceptance runs. The `Checks` workflow runs on pushes and pull requests and calls a separate native Windows host-setup job. That job requires the actual Compose CLI, runs the setup/session suites, and exercises both Windows PowerShell and PowerShell Core entrypoints against disposable project directories, including paths with spaces, unusable interpreter candidates, failure exit codes, and credential ACLs. It does not start a guest VM or require a Linux Docker daemon. Windows-specific cases are intentionally skipped in the Linux suite and executed by the native Windows job; the POSIX mode-bit case remains Linux-specific.
 
+Every `Checks` run also scans the complete reachable Git history with a checksum-verified pinned Gitleaks release. Findings block the workflow. The uploaded report is deliberately limited to rule, commit, path, and line metadata; detected secret bytes and the raw scanner report are never uploaded. Dependency updates for pinned GitHub Actions are proposed weekly by Dependabot.
+
 ### Backend integration probes
 
 The probes in [`.omarchy-media/`](.omarchy-media/) require host Python with `websocket-client` and `Pillow`, host FFmpeg, Docker access, and a ready **disposable** guest. Substitute the actual container name, public origin, web username, and private password-file path:

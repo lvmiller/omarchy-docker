@@ -1,0 +1,107 @@
+name: Security
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Download verified Gitleaks
+        shell: bash
+        run: |
+          set -euo pipefail
+          readonly version=8.28.0
+          readonly archive="gitleaks_${version}_linux_x64.tar.gz"
+          readonly checksum=a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb
+          readonly url="https://github.com/gitleaks/gitleaks/releases/download/v${version}/${archive}"
+          workdir="$RUNNER_TEMP/gitleaks"
+          mkdir -p "$workdir"
+          curl --fail --location --proto '=https' --tlsv1.2 --connect-timeout 30 --max-time 300 "$url" --output "$workdir/$archive"
+          printf '%s  %s\n' "$checksum" "$workdir/$archive" | sha256sum --check --strict
+          tar --extract --gzip --file "$workdir/$archive" --directory "$workdir" gitleaks
+          test -x "$workdir/gitleaks"
+      - name: Scan all reachable Git history
+        id: gitleaks
+        shell: bash
+        run: |
+          set -euo pipefail
+          report_dir="$RUNNER_TEMP/omarchy-secret-report"
+          raw_report="$RUNNER_TEMP/gitleaks-raw.json"
+          trap 'rm -f "$raw_report"' EXIT
+          mkdir -p "$report_dir"
+          set +e
+          "$RUNNER_TEMP/gitleaks/gitleaks" git --no-banner --redact=100 --report-format json --report-path "$raw_report" --exit-code 1
+          scan_status=$?
+          set -e
+          SCAN_STATUS="$scan_status" RAW_REPORT="$raw_report" REPORT_DIR="$report_dir" python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          raw_report = Path(os.environ["RAW_REPORT"])
+          report_dir = Path(os.environ["REPORT_DIR"])
+          status = int(os.environ["SCAN_STATUS"])
+          if not raw_report.is_file():
+              (report_dir / "gitleaks-summary.txt").write_text(
+                  f"Gitleaks did not produce a JSON report (exit status {status}).\n",
+                  encoding="utf-8",
+              )
+              raise SystemExit("Gitleaks did not produce its JSON report")
+          try:
+              report = json.loads(raw_report.read_text(encoding="utf-8"))
+          except (OSError, json.JSONDecodeError) as error:
+              (report_dir / "gitleaks-summary.txt").write_text(
+                  f"Gitleaks produced an unreadable JSON report (exit status {status}).\n",
+                  encoding="utf-8",
+              )
+              raise SystemExit("Gitleaks produced an unreadable JSON report") from error
+          if not isinstance(report, list):
+              (report_dir / "gitleaks-summary.txt").write_text(
+                  f"Gitleaks produced an unexpected JSON report (exit status {status}).\n",
+                  encoding="utf-8",
+              )
+              raise SystemExit("Gitleaks produced an unexpected JSON report")
+
+          findings = []
+          for item in report:
+              if not isinstance(item, dict):
+                  raise SystemExit("Gitleaks produced an invalid finding record")
+              finding = {
+                  "commit": str(item.get("Commit", "")),
+                  "end_line": item.get("EndLine"),
+                  "file": str(item.get("File", "")),
+                  "rule_id": str(item.get("RuleID", "")),
+                  "start_line": item.get("StartLine"),
+              }
+              findings.append(finding)
+          (report_dir / "gitleaks-findings.json").write_text(
+              json.dumps(findings, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+          )
+          summary = [f"Gitleaks findings: {len(findings)}."]
+          if findings:
+              summary.append("Each finding is listed by rule, commit, file, and line range in gitleaks-findings.json.")
+          if status not in (0, 1):
+              summary.append(f"Gitleaks exited with scanner error status {status}.")
+          (report_dir / "gitleaks-summary.txt").write_text("\n".join(summary) + "\n", encoding="utf-8")
+          raise SystemExit(status or bool(findings))
+          PY
+          exit "$scan_status"
+      - name: Upload redacted secret scan report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: secret-scan-report
+          path: ${{ runner.temp }}/omarchy-secret-report/
+          if-no-files-found: warn
+          retention-days: 7

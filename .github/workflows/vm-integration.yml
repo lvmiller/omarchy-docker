@@ -42,7 +42,7 @@ jobs:
       DOCKER_BUILD_SUMMARY: 'false'
       DOCKER_BUILD_RECORD_UPLOAD: 'false'
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
       - name: Require real KVM before building
@@ -62,9 +62,9 @@ jobs:
           finally:
               os.close(fd)
           PY
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - name: Build local amd64 image without publishing
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           target: final
@@ -87,7 +87,7 @@ jobs:
           python3 tools/ci_vm_smoke.py --image omarchy-ci:vm-integration --report-dir "$RUNNER_TEMP/omarchy-ci-reports/vm-integration"
       - name: Upload safe CI reports
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: vm-integration-reports-${{ github.run_id }}
           path: ${{ runner.temp }}/omarchy-ci-reports

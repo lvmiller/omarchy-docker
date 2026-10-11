@@ -28,7 +28,7 @@ jobs:
       heavy: ${{ steps.changes.outputs.heavy }}
       windows: ${{ steps.changes.outputs.windows }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -40,7 +40,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
       - name: Install isolated media-test dependencies
@@ -70,7 +70,7 @@ jobs:
             export INSTALLER_CACHE_DIR="$RUNNER_TEMP/iso-cache"
             docker compose --env-file "$empty_env" -f compose.yml -f compose.iso-cache.yml config --no-env-resolution --quiet
           fi
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - name: Dockerfile safety checks (no image publication)
         run: |
           docker buildx build --check --target final --platform linux/amd64,linux/arm64 .
@@ -80,9 +80,24 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+      - name: Validate workflow definitions with verified actionlint
+        shell: bash
+        run: |
+          set -euo pipefail
+          readonly version=1.7.12
+          readonly archive="actionlint_${version}_linux_amd64.tar.gz"
+          readonly checksum=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+          readonly workdir="$RUNNER_TEMP/actionlint"
+          mkdir -p "$workdir"
+          curl --fail --location --proto '=https' --tlsv1.2 --connect-timeout 30 --max-time 300 \
+            "https://github.com/rhysd/actionlint/releases/download/v${version}/${archive}" \
+            --output "$workdir/$archive"
+          printf '%s  %s\n' "$checksum" "$workdir/$archive" | sha256sum --check --strict
+          tar --extract --gzip --file "$workdir/$archive" --directory "$workdir" actionlint
+          "$workdir/actionlint" -color
       - name: Install isolated Ruff
         shell: bash
         run: |

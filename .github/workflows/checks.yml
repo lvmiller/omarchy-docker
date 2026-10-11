@@ -49,3 +49,8 @@ jobs:
         run: |
           docker buildx build --check --target final --platform linux/amd64,linux/arm64 .
           docker buildx build --check --target wsl-gpu --platform linux/amd64 .
+
+  windows:
+    uses: ./.github/workflows/windows-setup.yml
+    permissions:
+      contents: read

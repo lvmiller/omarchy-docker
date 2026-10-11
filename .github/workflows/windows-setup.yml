@@ -1,0 +1,49 @@
+name: Windows setup
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-host:
+    name: Native Windows host setup
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Require Python launcher and Docker Compose CLI
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          py -3 --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          docker compose version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Report host-only coverage limitation
+        shell: pwsh
+        run: |
+          Write-Output 'This job exercises Windows host setup and Compose configuration only; it does not require or start a Linux Docker daemon or guest VM.'
+      - name: Run native host and session suites
+        shell: pwsh
+        working-directory: tests
+        run: python -m unittest -v test_setup_host test_setup_session
+      - name: Exercise Windows PowerShell entrypoint behavior
+        shell: pwsh
+        env:
+          OMARCHY_TEST_POWERSHELL: powershell
+        run: python -m unittest discover -s tests -p 'test_setup_windows.py' -v
+      - name: Exercise PowerShell Core entrypoint behavior
+        shell: pwsh
+        env:
+          OMARCHY_TEST_POWERSHELL: pwsh
+        run: python -m unittest discover -s tests -p 'test_setup_windows.py' -v

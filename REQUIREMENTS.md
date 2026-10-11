@@ -412,7 +412,7 @@ Implementation/source anchors:
 
 ## Running the behavioral tests
 
-The tests require Linux (`fcntl` storage locking). Run them in the built image without KVM, networking, secrets, or a guest disk:
+The complete guest/lifecycle test suite requires Linux (`fcntl` storage locking). Run it in the built image without KVM, networking, secrets, or a guest disk:
 
 ```text
 docker create --name omarchy-tests --network none --entrypoint python3 omarchy-docker:local -m unittest discover -s /opt/omarchy/tests -v
@@ -430,6 +430,16 @@ node --test tests/test_keyboard.cjs
 ```
 
 They cover release/heartbeat behavior, Off, physical-Super coexistence, and changing preferences while a key is held. Browser-to-guest shortcuts still require an actual interactive smoke run.
+
+Native Windows host setup is covered separately by `.github/workflows/windows-setup.yml`, called by the push/PR `Checks` workflow. It requires Python and the real Docker Compose CLI before running the host/session suites. The PowerShell entrypoint regressions exercise both Windows PowerShell and PowerShell Core with disposable project directories, argument boundaries, interpreter discovery, preserved application exit statuses, and Windows credential ACLs. The launcher must probe interpreter availability before starting setup: a broken Store alias may fall back, but a real setup operation must never be repeated merely because it failed.
+
+For the Windows entrypoint regression suite locally:
+
+```text
+py -3 -m unittest discover -s tests -p test_setup_windows.py -v
+```
+
+This is host-tool coverage, not Windows guest/GPU/browser qualification. It neither changes certificate trust nor boots a VM.
 
 The executable backend probes are included in `.omarchy-media/`. They require host Python with `websocket-client` and `Pillow`, host FFmpeg, Docker access, and a ready disposable test guest. Run from the repository root, replacing the container, origin, username, and password-file path:
 

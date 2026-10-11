@@ -108,6 +108,8 @@ python setup.py doctor
 python setup.py up
 ```
 
+On Windows, `.\setup.ps1` accepts the same arguments as `python setup.py`. It probes for a working Python 3.10+ interpreter before invoking setup and falls back to `py -3` when `python3` is an unusable Microsoft Store alias. A real setup command runs only once; its failure exit status is preserved rather than retried through a different interpreter.
+
 `init` obtains the selected image references from `release.json` when present. Custom references use `--image <immutable-standard-reference>`; a custom WSL selection may use `--image <immutable-wsl-image-reference> --base-image <immutable-standard-image-reference>` (the base is required unless already persisted).
 
 Use `--project-name NAME` only for a new named deployment. `--compose-file PATH` appends a private override while retaining the managed selection. Existing private overrides already listed in `COMPOSE_FILE` are retained by `init`; its `COMPOSE_FILE`, `COMPOSE_PROJECT_NAME`, and `COMPOSE_PATH_SEPARATOR` persist the choice for subsequent plain `docker compose` commands. Do not hand-replace that file list or export conflicting Compose-selection variables; `doctor` warns when inherited selection differs.
@@ -380,7 +382,7 @@ The Super-key held-state tests require a Node.js version with the built-in test 
 node --test tests/test_keyboard.cjs
 ```
 
-Twenty Python behavioral cases have passing results, including four graphics-mode/adapter boundaries. Six keyboard cases passed in the earlier keyboard change; they were not rerun for the graphics-only change. These tests protect state/configuration boundaries and keyboard transitions; they do not replace actual guest/browser/media acceptance runs.
+These suites protect state/configuration boundaries and keyboard transitions; they do not replace actual guest/browser/media acceptance runs. The `Checks` workflow runs on pushes and pull requests and calls a separate native Windows host-setup job. That job requires the actual Compose CLI, runs the setup/session suites, and exercises both Windows PowerShell and PowerShell Core entrypoints against disposable project directories, including paths with spaces, unusable interpreter candidates, failure exit codes, and credential ACLs. It does not start a guest VM or require a Linux Docker daemon. Windows-specific cases are intentionally skipped in the Linux suite and executed by the native Windows job; the POSIX mode-bit case remains Linux-specific.
 
 ### Backend integration probes
 

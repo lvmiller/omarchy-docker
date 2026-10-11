@@ -388,6 +388,10 @@ Every `Checks` run also scans the complete reachable Git history with a checksum
 
 Relevant runtime, setup, Compose, and image changes also build the standard Linux/AMD64 image without publishing it. CI runs real `init` and `doctor` commands against a UUID-named disposable Compose project, loopback-only port, temporary secrets, and an otherwise absent guest-storage volume; it never starts the VM during this stage and removes only resources carrying that unique project identity. The locally built immutable image ID is then scanned with the pinned Trivy policy: scanner/report failures and fixable `CRITICAL` vulnerabilities block, while all severities and unfixed findings remain in the redacted artifact. A weekly workflow builds and scans the Linux/ARM64 standard image and the Linux/AMD64 WSL GPU image under emulation where required. Manual `Checks` runs may request that same heavy matrix.
 
+Focused static correctness checks run Ruff's undefined-name/syntax rules for Python 3.10 and ShellCheck warnings for repository shell entrypoints. They do not impose a repository-wide formatting migration.
+
+A separate trusted-main, weekly, and manual `VM integration` workflow requires a hosted Linux/AMD64 runner that exposes the real KVM API; it fails rather than falling back to TCG. It builds and scans the exact source image, performs a fresh installation in a UUID-named disposable volume, verifies CA-backed HTTPS authentication and management SSH, and compares machine identity, package/receipt digests, and a Btrfs home marker across a graceful container restart and forced container recreation. Uploaded evidence contains hashes and status codes, not generated passwords, private keys, disks, or raw command output. Pull requests do not execute this privileged VM lifecycle.
+
 ### Backend integration probes
 
 The probes in [`.omarchy-media/`](.omarchy-media/) require host Python with `websocket-client` and `Pillow`, host FFmpeg, Docker access, and a ready **disposable** guest. Substitute the actual container name, public origin, web username, and private password-file path:

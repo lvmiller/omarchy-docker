@@ -1,0 +1,95 @@
+name: VM integration
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - Dockerfile
+      - compose*.yml
+      - setup.py
+      - src/**
+      - guest/**
+      - templates/**
+      - web/**
+      - graphics/**
+      - patches/**
+      - versions.json
+      - .dockerignore
+      - .env.example
+      - tools/build_camera_package.py
+      - tools/ci_support.py
+      - tools/ci_image_scan.py
+      - tools/ci_vm_smoke.py
+      - .github/workflows/vm-integration.yml
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vm-integration-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'schedule' }}
+
+jobs:
+  kvm-fresh-install:
+    name: Fresh KVM install and persistence
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      DOCKER_BUILD_SUMMARY: 'false'
+      DOCKER_BUILD_RECORD_UPLOAD: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Require real KVM before building
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm || { echo "::error::This runner has no /dev/kvm; no emulation fallback is permitted."; exit 1; }
+          sudo --non-interactive python3 - <<'PY'
+          import fcntl
+          import os
+          fd = os.open("/dev/kvm", os.O_RDWR)
+          try:
+              version = fcntl.ioctl(fd, 0xAE00, 0)
+              if version != 12:
+                  raise SystemExit(f"Unsupported KVM API version: {version}")
+              print("KVM API version 12 is available.")
+          finally:
+              os.close(fd)
+          PY
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Build local amd64 image without publishing
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          target: final
+          platforms: linux/amd64
+          load: true
+          tags: omarchy-ci:vm-integration
+          cache-from: type=gha,scope=ci-standard-amd64
+          cache-to: type=gha,mode=max,scope=ci-vm-integration
+      - name: Scan local image
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/omarchy-ci-reports/image-scan"
+          python3 tools/ci_image_scan.py --image omarchy-ci:vm-integration --report-dir "$RUNNER_TEMP/omarchy-ci-reports/image-scan"
+      - name: KVM and resource preflight; fresh-install lifecycle
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/omarchy-ci-reports/vm-integration"
+          python3 tools/ci_vm_smoke.py --image omarchy-ci:vm-integration --report-dir "$RUNNER_TEMP/omarchy-ci-reports/vm-integration"
+      - name: Upload safe CI reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: vm-integration-reports-${{ github.run_id }}
+          path: ${{ runner.temp }}/omarchy-ci-reports
+          if-no-files-found: warn
+          retention-days: 14

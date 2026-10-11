@@ -443,6 +443,8 @@ This is host-tool coverage, not Windows guest/GPU/browser qualification. It neit
 
 The reusable `Security` workflow scans all reachable Git history with a checksum-verified pinned Gitleaks binary. Any finding or scanner/report failure blocks the check. Only a redacted location report is uploaded; raw scanner output and detected values are deleted on the runner.
 
+Relevant source/setup/build changes run `.github/workflows/image-checks.yml`: build the standard Linux/AMD64 image locally without registry credentials or publication, execute real host `init` and `doctor` operations against a UUID-named disposable project, and scan the resulting immutable image ID. The setup smoke is loopback-only, does not start a guest, refuses pre-existing containers/volumes for its identity, and removes only its own project resources. The checksum-verified pinned Trivy policy fails on scanner/schema errors and fixable `CRITICAL` vulnerabilities; every severity and unfixed finding remains represented in the redacted artifact. `.github/workflows/build-matrix.yml` repeats this weekly for Linux/ARM64 and WSL GPU image variants; manual `Checks` dispatch can request the heavy matrix.
+
 The executable backend probes are included in `.omarchy-media/`. They require host Python with `websocket-client` and `Pillow`, host FFmpeg, Docker access, and a ready disposable test guest. Run from the repository root, replacing the container, origin, username, and password-file path:
 
 ```text

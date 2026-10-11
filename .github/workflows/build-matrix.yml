@@ -1,0 +1,21 @@
+name: Weekly build matrix
+
+on:
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-build-matrix
+  cancel-in-progress: ${{ github.event_name == 'schedule' }}
+
+jobs:
+  heavy-image-checks:
+    uses: ./.github/workflows/image-checks.yml
+    with:
+      heavy: true
+    permissions:
+      contents: read

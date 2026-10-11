@@ -4,12 +4,38 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      heavy:
+        description: Also build ARM and WSL image variants.
+        required: false
+        default: false
+        type: boolean
   workflow_call:
 
 permissions:
   contents: read
 
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+
 jobs:
+  select:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      image: ${{ steps.changes.outputs.image }}
+      heavy: ${{ steps.changes.outputs.heavy }}
+      windows: ${{ steps.changes.outputs.windows }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select expensive checks conservatively
+        id: changes
+        run: python3 tools/ci_changes.py
+
   behavior:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -51,6 +77,8 @@ jobs:
           docker buildx build --check --target wsl-gpu --platform linux/amd64 .
 
   windows:
+    needs: select
+    if: ${{ needs.select.outputs.windows == 'true' }}
     uses: ./.github/workflows/windows-setup.yml
     permissions:
       contents: read
@@ -59,3 +87,36 @@ jobs:
     uses: ./.github/workflows/security.yml
     permissions:
       contents: read
+
+  images:
+    needs: select
+    if: ${{ needs.select.outputs.image == 'true' }}
+    uses: ./.github/workflows/image-checks.yml
+    with:
+      heavy: ${{ fromJSON(needs.select.outputs.heavy) }}
+    permissions:
+      contents: read
+
+  required:
+    name: Required CI
+    if: always()
+    needs: [select, behavior, windows, security, images]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every selected check
+        shell: bash
+        env:
+          SELECT_RESULT: ${{ needs.select.result }}
+          BEHAVIOR_RESULT: ${{ needs.behavior.result }}
+          WINDOWS_RESULT: ${{ needs.windows.result }}
+          SECURITY_RESULT: ${{ needs.security.result }}
+          IMAGES_RESULT: ${{ needs.images.result }}
+        run: |
+          set -euo pipefail
+          for result in "$SELECT_RESULT" "$BEHAVIOR_RESULT" "$WINDOWS_RESULT" "$SECURITY_RESULT" "$IMAGES_RESULT"; do
+            case "$result" in
+              success|skipped) ;;
+              *) printf 'Required dependency ended with status: %s\n' "$result" >&2; exit 1 ;;
+            esac
+          done

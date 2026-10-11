@@ -1,0 +1,114 @@
+name: Image checks
+
+on:
+  workflow_call:
+    inputs:
+      heavy:
+        description: Build the ARM standard and WSL image variants.
+        required: false
+        default: false
+        type: boolean
+  workflow_dispatch:
+    inputs:
+      heavy:
+        description: Build the ARM standard and WSL image variants.
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  standard-amd64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      IMAGE: omarchy-ci:standard-amd64
+      REPORT_DIR: ${{ runner.temp }}/omarchy-image-reports/standard-amd64
+      DOCKER_BUILD_SUMMARY: 'false'
+      DOCKER_BUILD_RECORD_UPLOAD: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Build local standard image
+        id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          target: final
+          platforms: linux/amd64
+          load: true
+          tags: ${{ env.IMAGE }}
+          cache-from: type=gha,scope=ci-standard-amd64
+          cache-to: type=gha,mode=max,scope=ci-standard-amd64
+      - name: Smoke host initialization and diagnostics
+        run: python3 tools/ci_setup_smoke.py --image "$IMAGE"
+      - name: Scan local standard image
+        if: ${{ always() && steps.build.outcome == 'success' }}
+        run: python3 tools/ci_image_scan.py --image "$IMAGE" --report-dir "$REPORT_DIR"
+      - name: Upload standard scan reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: image-scan-standard-amd64
+          path: ${{ env.REPORT_DIR }}
+          if-no-files-found: warn
+          retention-days: 7
+
+  heavy-images:
+    if: ${{ inputs.heavy }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: standard-arm64
+            target: final
+            platform: linux/arm64
+            image: omarchy-ci:standard-arm64
+            qemu: true
+          - name: wsl-amd64
+            target: wsl-gpu
+            platform: linux/amd64
+            image: omarchy-ci:wsl-amd64
+            qemu: false
+    env:
+      REPORT_DIR: ${{ runner.temp }}/omarchy-image-reports/${{ matrix.name }}
+      DOCKER_BUILD_SUMMARY: 'false'
+      DOCKER_BUILD_RECORD_UPLOAD: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Enable ARM emulation for the ARM image build
+        if: matrix.qemu
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Build local ${{ matrix.name }} image
+        id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          target: ${{ matrix.target }}
+          platforms: ${{ matrix.platform }}
+          load: true
+          tags: ${{ matrix.image }}
+          cache-from: type=gha,scope=ci-${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=ci-${{ matrix.name }}
+      - name: Scan local ${{ matrix.name }} image
+        if: ${{ always() && steps.build.outcome == 'success' }}
+        run: python3 tools/ci_image_scan.py --image "${{ matrix.image }}" --report-dir "$REPORT_DIR"
+      - name: Upload ${{ matrix.name }} scan reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: image-scan-${{ matrix.name }}
+          path: ${{ env.REPORT_DIR }}
+          if-no-files-found: warn
+          retention-days: 7

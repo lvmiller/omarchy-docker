@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import textwrap
 import unittest
-
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 PROVISION = ROOT / "guest" / "provision.sh"
@@ -144,6 +144,115 @@ class PackageReceiptTests(unittest.TestCase):
         self.assertEqual(self.ensure(missing="v4l-utils").returncode, 0)
         self.assertEqual(self.update_calls(), 2)
 
+
+SSH_LIBRARY = ROOT / "src" / "ssh.sh"
+
+
+@unittest.skipUnless(
+    shutil.which("bash") and shutil.which("timeout") and shutil.which("python3") and Path("/proc").is_dir(),
+    "requires bash, timeout, python3, and /proc",
+)
+class SessionReadinessDeadlineTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.bin = self.root / "bin"
+        self.bin.mkdir()
+
+    def command(self, name, content):
+        path = self.bin / name
+        path.write_text("#!/usr/bin/env bash\nset -eu\n" + content)
+        path.chmod(0o755)
+
+    def run_harness(self, command, *, timeout, environment=None):
+        env = {"PATH": f"{self.bin}{os.pathsep}{os.environ.get('PATH', '')}"}
+        if environment:
+            env.update(environment)
+        return subprocess.run(
+            ["bash", "-ceu", f"source {SSH_LIBRARY.as_posix()!r}\nUSERNAME=tester\n{command}"],
+            text=True,
+            capture_output=True,
+            env=env,
+            timeout=timeout,
+        )
+
+    def assert_process_reaped(self, pid):
+        deadline = time.monotonic() + 3
+        state = None
+        while time.monotonic() < deadline:
+            try:
+                state = Path(f"/proc/{pid}/stat").read_text().split()[2]
+            except FileNotFoundError:
+                return
+            time.sleep(0.05)
+        self.fail(f"remote child {pid} was not reaped (state {state!r})")
+
+    def test_term_resistant_remote_session_command_is_killed_before_deadline(self):
+        child_pid = self.root / "remote-child.pid"
+        self.command("ssh", textwrap.dedent("""\
+            while [[ $1 != *@127.0.0.1 ]]; do shift; done
+            shift
+            [[ $1 == timeout ]]
+            shift
+            remote_timeout=("$@")
+            last=$((${#remote_timeout[@]} - 1))
+            unset "remote_timeout[$last]"
+            exec timeout "${remote_timeout[@]}" python3 -c '
+import os
+import signal
+import time
+
+signal.signal(signal.SIGTERM, signal.SIG_IGN)
+with open(os.environ["OMARCHY_TEST_CHILD_PID"], "w") as output:
+    output.write(str(os.getpid()))
+time.sleep(30)
+'
+        """))
+        for budget, watchdog, upper_bound in ((12, 5, 4), (28, 22, 22)):
+            with self.subTest(budget=budget):
+                started = time.monotonic()
+                result = self.run_harness(
+                    f"check_session {budget}",
+                    timeout=watchdog,
+                    environment={"OMARCHY_TEST_CHILD_PID": str(child_pid)},
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertLess(time.monotonic() - started, upper_bound)
+                self.assert_process_reaped(int(child_pid.read_text()))
+
+    def test_final_budget_does_not_start_an_unreapable_remote_probe(self):
+        launched = self.root / "ssh-launched"
+        self.command("ssh", 'printf launched > "$OMARCHY_TEST_SSH_LAUNCHED"\n')
+        result = self.run_harness(
+            "check_session 11",
+            timeout=2,
+            environment={"OMARCHY_TEST_SSH_LAUNCHED": str(launched)},
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(launched.exists())
+
+    def test_failed_session_probe_retries_then_runs_ready_check(self):
+        attempts = self.root / "attempts"
+        ready = self.root / "ready"
+        self.command("ssh", textwrap.dedent("""\
+            attempts=0
+            [[ ! -f $OMARCHY_TEST_ATTEMPTS ]] || attempts=$(cat "$OMARCHY_TEST_ATTEMPTS")
+            printf '%s\\n' "$((attempts + 1))" > "$OMARCHY_TEST_ATTEMPTS"
+            (( attempts > 0 ))
+        """))
+        self.command("desktop-ready", 'printf ready > "$OMARCHY_TEST_READY"\n')
+        result = self.run_harness(
+            "wait_for_session_readiness 18 desktop-ready",
+            timeout=20,
+            environment={
+                "OMARCHY_TEST_ATTEMPTS": str(attempts),
+                "OMARCHY_TEST_READY": str(ready),
+            },
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(attempts.read_text(), "2\n")
+        self.assertEqual(ready.read_text(), "ready")
 
 
 if __name__ == "__main__":

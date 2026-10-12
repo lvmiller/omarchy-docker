@@ -4,10 +4,6 @@ umask 077
 source /run/omarchy/settings.sh
 # shellcheck source=src/ssh.sh
 source /opt/omarchy/src/ssh.sh
-check_session() {
-  timeout -k 5 30 ssh "${ssh_options[@]}" "$USERNAME@127.0.0.1" /usr/local/bin/omarchy-check-session </dev/null
-}
-
 stop_bootstrap_command() {
   [[ -z ${bootstrap_pid:-} ]] || {
     kill "$bootstrap_pid" 2>/dev/null || true
@@ -101,7 +97,6 @@ if [[ $phase != ready ]]; then
   fi
 fi
 
-
 # Stage the browser extension without editing the installed Selkies package.
 # This also updates already-ready guests without sudo or the Linux password.
 keyboard_revision=$(tar -C /opt/omarchy -cf - guest/reconcile-keyboard.py \
@@ -128,16 +123,14 @@ fi
 # activated the patched camera module.
 ssh_guest python3 < /opt/omarchy/guest/reconcile-camera.py
 
-# The staged marker avoids package reinstalls; only an observed new boot permits completion.
+# The session probe can hang after SSH is established, so its hard kill is
+# included in this deadline. A retry only rechecks readiness; it never reruns
+# the checkpointed package bootstrap above.
 python3 /opt/omarchy/src/state.py status configure 'Checking the graphical session and remoting services.' session-readiness
-deadline=$((SECONDS + 600))
-until check_session && python3 /opt/omarchy/src/config.py desktop; do
-  if (( SECONDS >= deadline )); then
-    python3 /opt/omarchy/src/state.py fail configure
-    exit 1
-  fi
-  sleep 5
-done
+if ! wait_for_session_readiness 600 python3 /opt/omarchy/src/config.py desktop; then
+  python3 /opt/omarchy/src/state.py fail configure
+  exit 1
+fi
 if [[ $phase != ready ]]; then
   sudo_guest /usr/local/bin/omarchy-complete-provisioning
   python3 /opt/omarchy/src/state.py transition ready
@@ -147,7 +140,7 @@ python3 /opt/omarchy/src/state.py status ready 'Stock Omarchy graphical session 
 
 # Refresh live status after ordinary in-guest reboots; never re-run package provisioning.
 while sleep 15; do
-  if timeout -k 2 15 ssh "${ssh_options[@]}" "$USERNAME@127.0.0.1" /usr/local/bin/omarchy-check-session </dev/null && python3 /opt/omarchy/src/config.py desktop; then
+  if check_session 17 && python3 /opt/omarchy/src/config.py desktop; then
     python3 /opt/omarchy/src/state.py transition ready
     python3 /opt/omarchy/src/state.py status ready 'Stock Omarchy graphical session and authenticated desktop are live.' ready
   else

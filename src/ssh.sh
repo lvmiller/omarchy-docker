@@ -11,6 +11,58 @@ ssh_options=(
 ssh_guest() {
   ssh "${ssh_options[@]}" "$USERNAME@127.0.0.1" "$@"
 }
+run_with_deadline() {
+  local remaining=$1
+  shift
+  (( remaining > 0 )) || return 1
+  # Reserve the hard-kill grace period inside the caller's deadline. For the
+  # final seconds, kill directly at the deadline rather than extending it.
+  if (( remaining > 5 )); then
+    timeout -k 5 "$((remaining - 5))" "$@"
+  else
+    timeout -s KILL "$remaining" "$@"
+  fi
+}
+
+check_session() {
+  local remaining=$1
+  local command_timeout=15 guest_grace=2 terminate_grace=5 connect_budget=5 lead_time=1
+  local session_timeout timeout_options=()
+  # SSH disconnect alone does not guarantee that a non-PTY remote command
+  # exits. Reserve connection, local termination, and scheduling time so the
+  # guest timeout can reap the command before local SSH termination begins.
+  (( remaining > terminate_grace + connect_budget + lead_time )) || return 1
+  session_timeout=$((remaining - terminate_grace - connect_budget - lead_time))
+  (( session_timeout <= command_timeout )) || session_timeout=$command_timeout
+  if (( remaining >= command_timeout + guest_grace + connect_budget + terminate_grace + lead_time )); then
+    timeout_options=(-k "$guest_grace")
+  else
+    timeout_options=(-s KILL)
+  fi
+  run_with_deadline "$remaining" ssh "${ssh_options[@]}" "$USERNAME@127.0.0.1" \
+    timeout "${timeout_options[@]}" "$session_timeout" /usr/local/bin/omarchy-check-session </dev/null
+}
+
+wait_for_session_readiness() {
+  local deadline=$((SECONDS + $1)) remaining sleep_seconds
+  shift
+  while :; do
+    remaining=$((deadline - SECONDS))
+    (( remaining > 0 )) || return 1
+    if check_session "$remaining"; then
+      remaining=$((deadline - SECONDS))
+      if (( remaining > 0 )) && run_with_deadline "$remaining" "$@"; then
+        return 0
+      fi
+    fi
+    remaining=$((deadline - SECONDS))
+    (( remaining > 0 )) || return 1
+    sleep_seconds=5
+    (( remaining >= sleep_seconds )) || sleep_seconds=$remaining
+    sleep "$sleep_seconds"
+  done
+}
+
 wait_for_ssh() {
   local deadline=$((SECONDS + $1)) remaining attempt
   local candidate=/run/omarchy/known_hosts.candidate

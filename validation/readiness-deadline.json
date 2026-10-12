@@ -1,0 +1,74 @@
+{
+  "issue": 5,
+  "observed_at": "2026-10-12",
+  "scope": "Disposable Windows Docker Desktop Linux/KVM guest; production readiness scripts overlaid on the committed baseline image. Fault injected on startup of a previously ready guest, not during empty-disk installation.",
+  "baseline_commit": "c6bcc7c926f32698ecd9b9525d0a1ae66563c55d",
+  "guest": {
+    "kernel": "7.2.5-3-omarchy",
+    "cpu_cores": 4,
+    "ram": "8G",
+    "storage": "exclusively owned disposable 64G sparse disk",
+    "kvm_api": 12
+  },
+  "fault": {
+    "command": "/usr/local/bin/omarchy-check-session",
+    "condition": "Only commands parented by guest GNU timeout block; the injected command ignores SIGTERM.",
+    "startup_budget_seconds": 600,
+    "first_probe_file_birth_epoch_seconds": 1791817174,
+    "failure_log_utc": "2026-10-12T15:09:35.229427036Z",
+    "observed_wall_seconds": 601.229,
+    "timing_note": "Cross-checked guest file birth against container failure log; file birth is rounded to a whole second, so this is approximate wall-clock evidence, not a subsecond monotonic assertion.",
+    "blocked_guest_processes": 27,
+    "surviving_guest_processes_after_failure": 0,
+    "public_state": "failed"
+  },
+  "preservation": {
+    "machine_identity_unchanged": true,
+    "installed_package_digest_unchanged": true,
+    "package_receipt_digest_unchanged": true,
+    "package_receipt_mtime_unchanged": true,
+    "pacman_log_digest_unchanged": true,
+    "fault_log_preserved_across_retry": "Same creation time and all 27 entries retained",
+    "disk_reset_or_reinstallation": false
+  },
+  "recovery": {
+    "browser": "Windows Google Chrome 154.0.8037.98",
+    "tls_validated_with_fixture_ca": true,
+    "secure_context": true,
+    "novnc_state": "noVNC_connected",
+    "framebuffer": [1280, 720],
+    "framebuffer_content": "Display output is not active.",
+    "limit": "Authenticated recovery transport/framebuffer verified; interactive VT recovery not qualified.",
+    "trust_scope": "Public fixture CA imported only into disposable Chrome and Edge profiles; absent from both Windows root stores after import. No TLS bypass."
+  },
+  "retry": {
+    "action": "Restore the original checker and restart the same container/disk",
+    "setup_wait_result": "ready/ready",
+    "setup_wait_seconds": 27.09,
+    "new_guest_boot": true,
+    "unauthenticated_https_status": 401,
+    "authenticated_https_status": 200,
+    "desktop_https_status": 200,
+    "same_machine_packages_and_receipt": true
+  },
+  "recurring_probe": {
+    "command": "check_session 17 over real management SSH",
+    "budget_seconds": 17,
+    "fault_exit_status": 255,
+    "elapsed_seconds": 6.391,
+    "surviving_guest_processes": 0,
+    "original_checker_restored": true
+  },
+  "regressions": {
+    "command": "python3 -m unittest discover -s tests -p test_provision.py -k SessionReadinessDeadlineTests -v",
+    "environment": "Linux container with init and networking disabled",
+    "tests_passed": 3,
+    "elapsed_seconds": 23.044,
+    "cases": [
+      "TERM-resistant command reaped with normal TERM/KILL grace",
+      "TERM-resistant command reaped within the shortened final budget",
+      "No unsafe new SSH probe when only 11 seconds remain",
+      "Failed probe retries and reaches the desktop-ready check"
+    ]
+  }
+}

@@ -55,7 +55,8 @@ jobs:
           # This job owns the ephemeral runner. Keep Docker, Python, C/C++
           # build tools, and swap; remove only unused SDKs and CodeQL bundles.
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup \
-            /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/lib/jvm /home/runner/.rustup
+            /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/lib/jvm /home/runner/.rustup \
+            /home/linuxbrew /usr/share/miniconda
           python3 - <<'PY'
           import os
           import shutil
@@ -93,6 +94,16 @@ jobs:
           tags: omarchy-ci:vm-integration
           cache-from: type=gha,scope=ci-standard-amd64
           cache-to: type=gha,mode=max,scope=ci-vm-integration
+      - name: Reclaim exported build cache before the VM
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          # The runtime image is loaded in Docker and cache is already exported.
+          # Only this job's selected BuildKit builder is pruned, never images.
+          docker image inspect --format '{{.Id}}' omarchy-ci:vm-integration
+          docker buildx prune --all --force
+          df -h "$RUNNER_TEMP"
       - name: Scan local image
         shell: bash
         run: |

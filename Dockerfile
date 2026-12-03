@@ -3,7 +3,7 @@ FROM caddy:2@sha256:f2a1290d0463aad60660d4ec134943f183ee2a5f6c3eb7bf32dd984f2f02
 
 # This stage is built only by the explicit wsl-gpu target. The ordinary image
 # keeps its pinned upstream graphics stack, including native Linux support.
-FROM debian:trixie-slim@sha256:a29215f6a35e51e22adffa17f89e9d2ef06214e64a2bad10d765c46aea49f11f AS wsl-graphics
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS wsl-graphics
 ARG BUILD_JOBS=4
 RUN test "$(dpkg --print-architecture)" = amd64 \
     && apt-get update \

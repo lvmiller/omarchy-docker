@@ -52,7 +52,7 @@ jobs:
         run: python3 tools/ci_image_scan.py --image "$IMAGE" --report-dir "$RUNNER_TEMP/$REPORT_DIR"
       - name: Upload standard scan reports
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-scan-standard-amd64
           path: ${{ runner.temp }}/${{ env.REPORT_DIR }}
@@ -108,7 +108,7 @@ jobs:
         run: python3 tools/ci_image_scan.py --image "${{ matrix.image }}" --report-dir "$RUNNER_TEMP/$REPORT_DIR"
       - name: Upload ${{ matrix.name }} scan reports
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-scan-${{ matrix.name }}
           path: ${{ runner.temp }}/${{ env.REPORT_DIR }}

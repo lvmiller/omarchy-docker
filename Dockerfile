@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM caddy:2@sha256:f2a1290d0463aad60660d4ec134943f183ee2a5f6c3eb7bf32dd984f2f020772 AS caddy
+FROM caddy:2@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b AS caddy
 
 # This stage is built only by the explicit wsl-gpu target. The ordinary image
 # keeps its pinned upstream graphics stack, including native Linux support.
